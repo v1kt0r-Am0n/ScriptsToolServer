@@ -1,0 +1,3713 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SQLPulse · Monitoreo y Salud SQL Server</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --bg-elev: #0f172a;
+      --surface: #111c30;
+      --surface-2: #16233b;
+      --surface-hover: #1b2c49;
+      --border: #233350;
+      --border-strong: #32476b;
+      --text: #e6eefc;
+      --text-muted: #8fa3c4;
+      --text-dim: #647a9e;
+      --primary: #38bdf8;
+      --primary-strong: #0ea5e9;
+      --primary-soft: rgba(56, 189, 248, 0.14);
+      --ok: #10b981;
+      --ok-soft: rgba(16, 185, 129, 0.14);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.15);
+      --crit: #ef4444;
+      --crit-soft: rgba(239, 68, 68, 0.15);
+      --info: #818cf8;
+      --info-soft: rgba(129, 140, 248, 0.15);
+      --offline: #94a3b8;
+      --offline-soft: rgba(148, 163, 184, 0.16);
+      --shadow: 0 12px 32px rgba(2, 6, 23, 0.45);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --sidebar-w: 256px;
+      --topbar-h: 64px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    html[data-theme="light"] {
+      --bg: #f1f5f9;
+      --bg-elev: #ffffff;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --surface-hover: #eef2f7;
+      --border: #d8e1ed;
+      --border-strong: #b9c7db;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #64748b;
+      --primary: #0284c7;
+      --primary-strong: #0369a1;
+      --primary-soft: rgba(2, 132, 199, 0.12);
+      --ok: #059669;
+      --ok-soft: rgba(5, 150, 105, 0.12);
+      --warn: #d97706;
+      --warn-soft: rgba(217, 119, 6, 0.12);
+      --crit: #dc2626;
+      --crit-soft: rgba(220, 38, 38, 0.12);
+      --info: #4f46e5;
+      --info-soft: rgba(79, 70, 229, 0.12);
+      --offline: #64748b;
+      --offline-soft: rgba(100, 116, 139, 0.14);
+      --shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    /* Layout */
+    .app {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      width: var(--sidebar-w);
+      background: var(--bg-elev);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 40;
+      transition: transform 0.22s ease;
+    }
+
+    .brand {
+      height: var(--topbar-h);
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: -0.04em;
+      flex-shrink: 0;
+      box-shadow: 0 6px 16px rgba(14, 165, 233, 0.35);
+    }
+
+    .brand-title {
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-dim);
+      display: block;
+    }
+
+    .nav {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .nav-section {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      padding: 12px 10px 6px;
+    }
+
+    .nav-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .nav-item:hover {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .nav-item.active {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-color: rgba(56, 189, 248, 0.28);
+      font-weight: 600;
+    }
+
+    .nav-item svg {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+    }
+
+    .nav-badge {
+      margin-left: auto;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--text-muted);
+    }
+
+    .nav-badge.crit {
+      background: var(--crit-soft);
+      color: var(--crit);
+    }
+
+    .nav-badge.warn {
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+
+    .sidebar-footer {
+      padding: 12px 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    .quick-register {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .quick-register-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 2px;
+    }
+
+    .main {
+      flex: 1;
+      margin-left: var(--sidebar-w);
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .topbar {
+      height: var(--topbar-h);
+      background: var(--bg-elev);
+      border-bottom: 1px solid var(--border);
+      padding: 0 22px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .mobile-menu-btn {
+      display: none;
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .topbar-title-wrap {
+      min-width: 0;
+      margin-right: auto;
+    }
+
+    .topbar-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-sub {
+      font-size: 11.5px;
+      color: var(--text-dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+    }
+
+    .content {
+      padding: 22px;
+      max-width: 1480px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* Buttons & Inputs */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+    .btn:active { transform: translateY(1px); }
+    .btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+    .btn-primary {
+      background: var(--primary-strong);
+      border-color: var(--primary-strong);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--primary); border-color: var(--primary); }
+
+    .btn-danger {
+      background: var(--crit-soft);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: var(--crit);
+    }
+    .btn-danger:hover { background: var(--crit); color: #fff; }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-muted);
+    }
+    .btn-ghost:hover { background: var(--surface); color: var(--text); border-color: var(--border); }
+
+    .btn-sm { padding: 5px 10px; font-size: 12px; gap: 5px; }
+    .btn-icon { width: 32px; height: 32px; padding: 0; }
+
+    .control, .select, .input, .textarea {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .select:focus, .input:focus, .textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
+    }
+
+    .input, .select, .textarea { width: 100%; }
+    .topbar .select { width: auto; min-width: 145px; font-size: 12.5px; padding: 6px 9px; }
+
+    /* Cards & Grids */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto auto 0;
+      width: 100%;
+      height: 3px;
+      background: var(--kpi-accent, var(--primary));
+      opacity: 0.85;
+    }
+
+    .kpi-label {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .kpi-value {
+      font-size: 25px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+
+    .kpi-foot {
+      font-size: 11.5px;
+      color: var(--text-dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .grid-3-2 {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .grid-1-2 {
+      display: grid;
+      grid-template-columns: 1fr 1.8fr;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-sub {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .card-body { padding: 16px 18px; }
+    .card-body.flush { padding: 0; }
+
+    /* Info Banner */
+    .notice-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      background: var(--primary-soft);
+      color: var(--text);
+      font-size: 12.5px;
+      margin-bottom: 18px;
+    }
+
+    .notice-banner strong { color: var(--primary); }
+
+    /* Badges & Status */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+
+    .badge-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .badge.ok { background: var(--ok-soft); color: var(--ok); border-color: rgba(16, 185, 129, 0.25); }
+    .badge.warn { background: var(--warn-soft); color: var(--warn); border-color: rgba(245, 158, 11, 0.25); }
+    .badge.crit { background: var(--crit-soft); color: var(--crit); border-color: rgba(239, 68, 68, 0.28); }
+    .badge.info { background: var(--info-soft); color: var(--info); border-color: rgba(129, 140, 248, 0.28); }
+    .badge.offline { background: var(--offline-soft); color: var(--offline); border-color: rgba(148, 163, 184, 0.28); }
+    .badge.neutral { background: var(--surface-2); color: var(--text-muted); border-color: var(--border); }
+
+    .env-PROD { background: rgba(239, 68, 68, 0.14); color: #f87171; border-color: rgba(239, 68, 68, 0.3); }
+    .env-DR { background: rgba(168, 85, 247, 0.14); color: #c084fc; border-color: rgba(168, 85, 247, 0.3); }
+    .env-QA { background: rgba(245, 158, 11, 0.14); color: #fbbf24; border-color: rgba(245, 158, 11, 0.3); }
+    .env-DEV { background: rgba(56, 189, 248, 0.14); color: #38bdf8; border-color: rgba(56, 189, 248, 0.3); }
+    html[data-theme="light"] .env-PROD { color: #b91c1c; }
+    html[data-theme="light"] .env-DR { color: #7e22ce; }
+    html[data-theme="light"] .env-QA { color: #b45309; }
+    html[data-theme="light"] .env-DEV { color: #0369a1; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th {
+      text-align: left;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-dim);
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: var(--surface-hover); }
+
+    .mono { font-family: var(--mono); font-size: 12px; }
+    .num { font-variant-numeric: tabular-nums; text-align: right; }
+    .text-muted { color: var(--text-muted); }
+    .text-dim { color: var(--text-dim); }
+
+    /* Progress / Meter bars */
+    .meter {
+      height: 7px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+      min-width: 72px;
+      border: 1px solid var(--border);
+    }
+
+    .meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    .meter-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stacked-bar {
+      height: 14px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      border: 1px solid var(--border);
+    }
+
+    .stacked-seg { height: 100%; }
+
+    /* Instance cards */
+    .instance-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+      gap: 15px;
+    }
+
+    .inst-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .inst-card:hover { border-color: var(--border-strong); }
+
+    .inst-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .inst-name {
+      font-weight: 700;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .inst-host {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .inst-meta {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 11.5px;
+    }
+
+    .inst-meta span { display: block; color: var(--text-dim); font-size: 10.5px; }
+    .inst-meta strong { font-size: 13px; font-variant-numeric: tabular-nums; }
+
+    .inst-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding-top: 4px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Filter bar */
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .filter-bar .input { max-width: 280px; }
+    .filter-bar .select { width: auto; min-width: 150px; }
+
+    /* Views */
+    .view { display: none; }
+    .view.active { display: block; animation: fadeIn 0.16s ease; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Tabs inside a view */
+    .tabs {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+      gap: 3px;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      padding: 6px 14px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    }
+
+    /* Donut chart layout */
+    .donut-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      flex-wrap: wrap;
+      padding: 8px 0;
+    }
+
+    .donut-legend {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 150px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 13px;
+    }
+
+    .legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    .legend-val {
+      margin-left: auto;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Alerts list */
+    .alert-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .alert-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .alert-item:last-child { border-bottom: none; }
+
+    .alert-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .alert-icon.crit { background: var(--crit-soft); color: var(--crit); }
+    .alert-icon.warn { background: var(--warn-soft); color: var(--warn); }
+    .alert-icon.info { background: var(--info-soft); color: var(--info); }
+
+    .alert-body { flex: 1; min-width: 0; }
+    .alert-title { font-weight: 600; font-size: 13px; }
+    .alert-desc { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .alert-meta { font-size: 11px; color: var(--text-dim); margin-top: 4px; display: flex; gap: 10px; flex-wrap: wrap; }
+
+    /* Code blocks */
+    .code-box {
+      background: #070d18;
+      color: #dbeafe;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.55;
+      overflow-x: auto;
+      white-space: pre;
+      max-height: 360px;
+    }
+
+    /* Check cell icons */
+    .chk {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+    .chk.pass { color: var(--ok); background: var(--ok-soft); }
+    .chk.warn { color: var(--warn); background: var(--warn-soft); }
+    .chk.fail { color: var(--crit); background: var(--crit-soft); }
+
+    /* Modal & Drawer */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(3px);
+      z-index: 60;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--bg-elev);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      width: 100%;
+      max-width: 680px;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: popIn 0.16s ease;
+    }
+
+    .modal.wide { max-width: 820px; }
+    .modal.narrow { max-width: 440px; }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.97) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .modal-head {
+      padding: 15px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .modal-head h3 { margin: 0; font-size: 16px; font-weight: 700; }
+    .modal-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-foot {
+      padding: 13px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      background: var(--surface-2);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .form-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+    .field-hint { font-size: 11px; color: var(--text-dim); }
+
+    .section-divider {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--primary);
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+      grid-column: 1 / -1;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 12.5px;
+    }
+
+    .toggle-row input { width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; }
+
+    /* Score ring */
+    .score-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+    }
+
+    /* Dropdown for + Registrar */
+    .dropdown { position: relative; }
+    .dropdown-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      min-width: 220px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow);
+      padding: 6px;
+      display: none;
+      z-index: 50;
+    }
+    .dropdown.open .dropdown-menu { display: block; }
+    .dropdown-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 13px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .dropdown-item:hover { background: var(--surface-hover); }
+
+    /* Empty state */
+    .empty {
+      padding: 36px 20px;
+      text-align: center;
+      color: var(--text-dim);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .empty h4 { margin: 0; color: var(--text-muted); font-size: 15px; }
+    .empty p { margin: 0; max-width: 400px; font-size: 12.5px; }
+
+    /* Toasts */
+    .toasts {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 90;
+    }
+
+    .toast {
+      background: var(--bg-elev);
+      border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--primary);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      box-shadow: var(--shadow);
+      font-size: 13px;
+      min-width: 240px;
+      max-width: 360px;
+      animation: popIn 0.16s ease;
+    }
+    .toast.ok { border-left-color: var(--ok); }
+    .toast.warn { border-left-color: var(--warn); }
+    .toast.crit { border-left-color: var(--crit); }
+
+    .sidebar-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.6);
+      z-index: 35;
+    }
+
+    /* Bar chart */
+    .bar-chart {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .bar-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .bar-row-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      gap: 8px;
+    }
+
+    .bar-row-label {
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .bar-row-val {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .bar-track {
+      height: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+    }
+
+    .bar-fill { height: 100%; transition: width 0.3s ease; }
+
+    /* Responsive */
+    @media (max-width: 1200px) {
+      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .grid-3-2, .grid-1-2 { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 900px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .sidebar-overlay.open { display: block; }
+      .main { margin-left: 0; }
+      .mobile-menu-btn { display: inline-flex; }
+      .grid-2 { grid-template-columns: 1fr; }
+      .topbar-controls .hide-sm { display: none; }
+    }
+
+    @media (max-width: 640px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .form-grid, .form-grid-3 { grid-template-columns: 1fr; }
+      .content { padding: 14px; }
+      .topbar { padding: 0 12px; gap: 8px; }
+    }
+
+    @media print {
+      .sidebar, .topbar, .no-print, .toasts { display: none !important; }
+      .main { margin-left: 0 !important; }
+      body { background: #fff !important; color: #000 !important; }
+      .card, .kpi-card, .inst-card { border-color: #cbd5e1 !important; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark">SQL</div>
+        <div>
+          <div class="brand-title">SQLPulse Monitor</div>
+          <span class="brand-sub">Salud &amp; Observabilidad DBA</span>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <div class="nav-section">Monitoreo</div>
+        <button class="nav-item active" data-view="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+          Resumen General
+        </button>
+        <button class="nav-item" data-view="health">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          Diagnóstico de Salud
+        </button>
+        <button class="nav-item" data-view="storage">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+          Espacio y Backups
+        </button>
+        <button class="nav-item" data-view="alerts">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          Alertas y Eventos
+          <span class="nav-badge" id="navAlertBadge">0</span>
+        </button>
+
+        <div class="nav-section">Registro e Inventario</div>
+        <button class="nav-item" data-view="inventory" data-tab="instances">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/></svg>
+          Instancias SQL Server
+          <span class="nav-badge" id="navInstBadge">0</span>
+        </button>
+        <button class="nav-item" data-view="inventory" data-tab="databases">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6a8 3 0 1 0 16 0A8 3 0 1 0 4 6"/><path d="M4 6v6a8 3 0 0 0 16 0V6"/><path d="M4 12v6a8 3 0 0 0 16 0v-6"/></svg>
+          Bases de Datos
+          <span class="nav-badge" id="navDbBadge">0</span>
+        </button>
+
+        <div class="nav-section">Integración DBA</div>
+        <button class="nav-item" data-view="scripts">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          Consultas T-SQL / JSON
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="quick-register">
+          <div class="quick-register-title">Registro rápido</div>
+          <button class="btn btn-primary btn-sm" id="sideAddInstBtn" style="width:100%">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Registrar Instancia
+          </button>
+          <button class="btn btn-sm" id="sideAddDbBtn" style="width:100%">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Registrar Base de Datos
+          </button>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span id="lastSyncText">Datos locales</span>
+          <button class="btn btn-ghost btn-sm btn-icon" id="themeToggle" title="Cambiar tema">
+            <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <div class="main">
+      <header class="topbar">
+        <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Abrir menú">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+
+        <div class="topbar-title-wrap">
+          <h1 class="topbar-title" id="pageTitle">Resumen General</h1>
+          <div class="topbar-sub" id="pageSubtitle">Estado consolidado de instancias y bases de datos SQL Server</div>
+        </div>
+
+        <div class="topbar-controls">
+          <select class="select hide-sm" id="globalEnvFilter" title="Filtrar por entorno">
+            <option value="ALL">Todos los entornos</option>
+            <option value="PROD">PROD</option>
+            <option value="DR">DR</option>
+            <option value="QA">QA</option>
+            <option value="DEV">DEV</option>
+          </select>
+
+          <select class="select hide-sm" id="globalInstFilter" title="Filtrar por instancia">
+            <option value="ALL">Todas las instancias</option>
+          </select>
+
+          <div class="dropdown" id="registerDropdown">
+            <button class="btn btn-primary" id="registerDropdownBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Registrar
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="dropdown-menu">
+              <button class="dropdown-item" id="ddAddInst">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/></svg>
+                Nueva instancia SQL Server
+              </button>
+              <button class="dropdown-item" id="ddAddDb">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+                Nueva base de datos
+              </button>
+              <button class="dropdown-item" id="ddImportJson">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Importar snapshot JSON / Backup
+              </button>
+            </div>
+          </div>
+
+          <button class="btn hide-sm" id="exportBtn" title="Exportar inventario y métricas JSON">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Exportar
+          </button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- VIEW: DASHBOARD -->
+        <section class="view active" id="view-dashboard">
+          <div class="notice-banner no-print">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" style="flex-shrink:0;margin-top:1px"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            <div>
+              <strong>Modo local persistente:</strong> Los navegadores no pueden abrir conexiones TDS directas a SQL Server. Registra tus instancias y bases aquí (se guardan en <code>localStorage</code>) y usa la sección <strong>Consultas T-SQL / JSON</strong> para pegar resultados reales extraídos de tus servidores.
+            </div>
+          </div>
+
+          <div class="kpi-grid" id="dashboardKpis"></div>
+
+          <div class="grid-3-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Recursos por Instancia (CPU y Memoria)</h2>
+                  <div class="card-sub">Comparativa de carga actual en instancias filtradas</div>
+                </div>
+              </div>
+              <div class="card-body" id="instResourceChart"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Distribución de Salud</h2>
+                  <div class="card-sub">Evaluación automática por reglas DBA</div>
+                </div>
+              </div>
+              <div class="card-body" id="healthDonutChart"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Top Bases de Datos por Espacio</h2>
+                  <div class="card-sub">Uso combinado de archivos de Data (.mdf/.ndf) y Log (.ldf)</div>
+                </div>
+                <button class="btn btn-sm" data-goto="storage">Ver todo</button>
+              </div>
+              <div class="card-body" id="topStorageChart"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Alertas Activas Prioritarias</h2>
+                  <div class="card-sub">Hallazgos críticos y advertencias detectados</div>
+                </div>
+                <button class="btn btn-sm" data-goto="alerts">Ver todas</button>
+              </div>
+              <div class="card-body flush" id="dashboardAlerts"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Resumen Rápido de Bases de Datos</h2>
+                <div class="card-sub">Haz clic en cualquier fila para abrir el detalle y scripts de remediación</div>
+              </div>
+              <button class="btn btn-sm btn-primary" id="dashAddDbBtn">+ Registrar Base</button>
+            </div>
+            <div class="card-body flush">
+              <div class="table-wrap" id="dashboardDbTable"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: INVENTORY (REGISTRO DE INSTANCIAS Y BASES) -->
+        <section class="view" id="view-inventory">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
+            <div class="tabs" style="margin-bottom:0">
+              <button class="tab-btn active" data-inv-tab="instances">Instancias (<span id="tabInstCount">0</span>)</button>
+              <button class="tab-btn" data-inv-tab="databases">Bases de Datos (<span id="tabDbCount">0</span>)</button>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-primary" id="invAddInstBtn">+ Registrar Instancia</button>
+              <button class="btn" id="invAddDbBtn">+ Registrar Base de Datos</button>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <input type="search" class="input" id="invSearch" placeholder="Buscar por nombre, host, servidor, versión..." />
+            <select class="select" id="invHealthFilter">
+              <option value="ALL">Todos los estados de salud</option>
+              <option value="ok">Saludable</option>
+              <option value="warn">Advertencia</option>
+              <option value="crit">Crítico</option>
+            </select>
+            <button class="btn btn-sm btn-ghost" id="invResetDemoBtn" title="Restaurar datos de ejemplo">Cargar datos demo</button>
+            <button class="btn btn-sm btn-danger" id="invClearAllBtn" title="Vaciar inventario">Limpiar todo</button>
+          </div>
+
+          <div id="invInstancesPane"></div>
+          <div id="invDatabasesPane" style="display:none"></div>
+        </section>
+
+        <!-- VIEW: HEALTH DIAGNOSTICS -->
+        <section class="view" id="view-health">
+          <div class="card" style="margin-bottom:16px">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Matriz de Diagnóstico de Salud SQL Server</h2>
+                <div class="card-sub">Reglas alineadas con <code>DIAGNoSTICODESALUD Y MANTENIMIENTO DE BASE DE DATOS.sql</code></div>
+              </div>
+              <button class="btn btn-sm" onclick="window.print()">Imprimir / PDF</button>
+            </div>
+            <div class="card-body flush">
+              <div class="table-wrap" id="healthMatrixTable"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Plan de Remediación T-SQL Consolidado</h2>
+                <div class="card-sub">Sentencias sugeridas automáticamente para las bases con alertas</div>
+              </div>
+              <button class="btn btn-sm btn-primary" id="copyAllFixesBtn">Copiar script</button>
+            </div>
+            <div class="card-body">
+              <pre class="code-box" id="allFixesCode"></pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: STORAGE & BACKUPS -->
+        <section class="view" id="view-storage">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Capacidad Total (Data vs Log)</h2>
+                  <div class="card-sub">Distribución global en el alcance seleccionado</div>
+                </div>
+              </div>
+              <div class="card-body" id="storageSummaryCard"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Cumplimiento de Backups (SLA)</h2>
+                  <div class="card-sub">Full ≤ 24h · Log ≤ 2h (en modelo FULL) · CHECKDB ≤ 7 días</div>
+                </div>
+              </div>
+              <div class="card-body" id="backupSummaryCard"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Detalle de Archivos, Autogrowth y Backups por Base de Datos</h2>
+                <div class="card-sub">Detecta crecimientos porcentuales riesgosos y respaldos vencidos</div>
+              </div>
+              <button class="btn btn-sm" id="exportCsvBtn">Exportar CSV</button>
+            </div>
+            <div class="card-body flush">
+              <div class="table-wrap" id="storageTable"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: ALERTS & EVENTS -->
+        <section class="view" id="view-alerts">
+          <div class="grid-3-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Alertas Activas de Salud</h2>
+                  <div class="card-sub">Calculadas dinámicamente según métricas registradas</div>
+                </div>
+                <select class="select" id="alertSeverityFilter" style="width:auto;min-width:140px;font-size:12.5px">
+                  <option value="ALL">Todas las severidades</option>
+                  <option value="crit">Solo Críticas</option>
+                  <option value="warn">Solo Advertencias</option>
+                  <option value="info">Solo Informativas</option>
+                </select>
+              </div>
+              <div class="card-body flush" id="allAlertsList"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Bitácora de Actividad</h2>
+                  <div class="card-sub">Últimos registros, ediciones e importaciones</div>
+                </div>
+                <button class="btn btn-sm btn-ghost" id="clearLogsBtn">Limpiar</button>
+              </div>
+              <div class="card-body flush" id="eventLogList"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: SCRIPTS & IMPORT -->
+        <section class="view" id="view-scripts">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">1. Extraer Snapshot desde SQL Server (T-SQL → JSON)</h2>
+                  <div class="card-sub">Ejecuta esta consulta de solo lectura en SSMS / Azure Data Studio (SQL Server 2016+)</div>
+                </div>
+                <button class="btn btn-sm btn-primary" id="copyCollectorSqlBtn">Copiar SQL</button>
+              </div>
+              <div class="card-body">
+                <pre class="code-box" id="collectorSqlBox"></pre>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">2. Importar Resultado JSON o Respaldo</h2>
+                  <div class="card-sub">Actualiza una instancia existente o agrega un nuevo servidor + sus bases</div>
+                </div>
+              </div>
+              <div class="card-body" style="display:flex;flex-direction:column;gap:12px;">
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                  <label class="btn btn-sm" style="cursor:pointer;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    Cargar archivo .json
+                    <input type="file" id="importFileInput" accept=".json,application/json" style="display:none" />
+                  </label>
+                  <select class="select" id="importModeSelect" style="width:auto;min-width:210px;font-size:12.5px">
+                    <option value="merge">Combinar / Actualizar existentes</option>
+                    <option value="replace">Reemplazar todo el inventario</option>
+                  </select>
+                </div>
+                <textarea class="textarea mono" id="importJsonText" rows="12" placeholder='Pega aquí el JSON devuelto por SQL Server (FOR JSON PATH) o un archivo exportado de SQLPulse...'></textarea>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span class="field-hint">Admite formato completo de SQLPulse o salida directa del script T-SQL de la izquierda.</span>
+                  <button class="btn btn-primary" id="applyImportBtn">Importar datos</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Script Rápido de CPU y Procesos por Base de Datos</h2>
+                <div class="card-sub">Basado en <code>RecursosDBCpu.sql</code> del repositorio</div>
+              </div>
+              <button class="btn btn-sm" id="copyCpuSqlBtn">Copiar SQL</button>
+            </div>
+            <div class="card-body">
+              <pre class="code-box" id="cpuSqlBox"></pre>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL: INSTANCIA -->
+  <div class="backdrop" id="instModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="instModalTitle">Registrar Instancia SQL Server</h3>
+        <button class="btn btn-ghost btn-icon" data-close-modal="instModal">✕</button>
+      </div>
+      <form id="instForm">
+        <input type="hidden" id="instId" />
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="field">
+              <label for="instName">Alias / Nombre de la instancia *</label>
+              <input class="input" id="instName" required placeholder="Ej: PROD-SQL01" />
+            </div>
+            <div class="field">
+              <label for="instEnv">Entorno *</label>
+              <select class="select" id="instEnv">
+                <option value="PROD">PROD (Producción)</option>
+                <option value="DR">DR (Contingencia)</option>
+                <option value="QA">QA (Pruebas)</option>
+                <option value="DEV">DEV (Desarrollo)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="instHost">Servidor / IP *</label>
+              <input class="input mono" id="instHost" required placeholder="Ej: 10.20.1.15 o srv-sql01.corp.local" />
+            </div>
+            <div class="field">
+              <label for="instPort">Puerto</label>
+              <input class="input mono" id="instPort" type="number" min="1" max="65535" value="1433" />
+            </div>
+            <div class="field">
+              <label for="instInstanceName">Instancia nombrada (opcional)</label>
+              <input class="input mono" id="instInstanceName" placeholder="Ej: MSSQLSERVER o SQL2022" />
+            </div>
+            <div class="field">
+              <label for="instStatus">Estado operativo</label>
+              <select class="select" id="instStatus">
+                <option value="ONLINE">ONLINE</option>
+                <option value="DEGRADED">DEGRADADA</option>
+                <option value="OFFLINE">OFFLINE</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="instVersion">Versión SQL Server</label>
+              <select class="select" id="instVersion">
+                <option value="SQL Server 2022 (16.x)">SQL Server 2022 (16.x)</option>
+                <option value="SQL Server 2019 (15.x)">SQL Server 2019 (15.x)</option>
+                <option value="SQL Server 2017 (14.x)">SQL Server 2017 (14.x)</option>
+                <option value="SQL Server 2016 (13.x)">SQL Server 2016 (13.x)</option>
+                <option value="SQL Server 2014 (12.x)">SQL Server 2014 (12.x)</option>
+                <option value="Azure SQL Managed Instance">Azure SQL Managed Instance</option>
+                <option value="Azure SQL Database">Azure SQL Database</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="instEdition">Edición</label>
+              <select class="select" id="instEdition">
+                <option value="Enterprise">Enterprise</option>
+                <option value="Standard">Standard</option>
+                <option value="Web">Web</option>
+                <option value="Developer">Developer</option>
+                <option value="Express">Express</option>
+              </select>
+            </div>
+
+            <div class="section-divider">Métricas de Recursos y Referencia</div>
+
+            <div class="field">
+              <label for="instCpu">Uso de CPU (%)</label>
+              <input class="input" id="instCpu" type="number" min="0" max="100" step="0.1" value="32" />
+            </div>
+            <div class="field">
+              <label for="instMem">Uso de Memoria (%)</label>
+              <input class="input" id="instMem" type="number" min="0" max="100" step="0.1" value="64" />
+            </div>
+            <div class="field">
+              <label for="instPle">Page Life Expectancy (seg)</label>
+              <input class="input" id="instPle" type="number" min="0" value="1800" />
+            </div>
+            <div class="field">
+              <label for="instUptime">Uptime (días)</label>
+              <input class="input" id="instUptime" type="number" min="0" value="42" />
+            </div>
+            <div class="field">
+              <label for="instAuth">Usuario monitoreo (referencia)</label>
+              <input class="input mono" id="instAuth" placeholder="Ej: sa_monitor (Windows / SQL)" />
+              <span class="field-hint">No guardes contraseñas en el navegador.</span>
+            </div>
+            <div class="field">
+              <label for="instRole">Rol / Alta disponibilidad</label>
+              <input class="input" id="instRole" placeholder="Ej: AlwaysOn Primary / Standalone" />
+            </div>
+            <div class="field full">
+              <label for="instNotes">Notas / Responsable</label>
+              <textarea class="textarea" id="instNotes" rows="2" placeholder="Ventana de mantenimiento, contacto DBA, observaciones..."></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn" data-close-modal="instModal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar instancia</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: BASE DE DATOS -->
+  <div class="backdrop" id="dbModal">
+    <div class="modal wide">
+      <div class="modal-head">
+        <h3 id="dbModalTitle">Registrar Base de Datos</h3>
+        <button class="btn btn-ghost btn-icon" data-close-modal="dbModal">✕</button>
+      </div>
+      <form id="dbForm">
+        <input type="hidden" id="dbId" />
+        <div class="modal-body">
+          <div class="form-grid-3">
+            <div class="field">
+              <label for="dbInstanceId">Instancia SQL Server *</label>
+              <select class="select" id="dbInstanceId" required></select>
+            </div>
+            <div class="field">
+              <label for="dbName">Nombre de la base de datos *</label>
+              <input class="input mono" id="dbName" required placeholder="Ej: ERP_Produccion" />
+            </div>
+            <div class="field">
+              <label for="dbState">Estado</label>
+              <select class="select" id="dbState">
+                <option value="ONLINE">ONLINE</option>
+                <option value="RECOVERY_PENDING">RECOVERY_PENDING</option>
+                <option value="SUSPECT">SUSPECT</option>
+                <option value="RESTORING">RESTORING</option>
+                <option value="OFFLINE">OFFLINE</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="dbRecovery">Modelo de recuperación</label>
+              <select class="select" id="dbRecovery">
+                <option value="FULL">FULL</option>
+                <option value="SIMPLE">SIMPLE</option>
+                <option value="BULK_LOGGED">BULK_LOGGED</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="dbCompat">Nivel de compatibilidad</label>
+              <select class="select" id="dbCompat">
+                <option value="160">160 (SQL 2022)</option>
+                <option value="150">150 (SQL 2019)</option>
+                <option value="140">140 (SQL 2017)</option>
+                <option value="130">130 (SQL 2016)</option>
+                <option value="120">120 (SQL 2014)</option>
+                <option value="110">110 (SQL 2012)</option>
+                <option value="100">100 (SQL 2008)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="dbPageVerify">PAGE_VERIFY</label>
+              <select class="select" id="dbPageVerify">
+                <option value="CHECKSUM">CHECKSUM</option>
+                <option value="TORN_PAGE_DETECTION">TORN_PAGE_DETECTION</option>
+                <option value="NONE">NONE</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label class="toggle-row"><input type="checkbox" id="dbAutoShrink" /> AUTO_SHRINK activo</label>
+            </div>
+            <div class="field">
+              <label class="toggle-row"><input type="checkbox" id="dbAutoClose" /> AUTO_CLOSE activo</label>
+            </div>
+            <div class="field">
+              <label class="toggle-row"><input type="checkbox" id="dbPercentGrowth" /> Autogrowth en % (no recomendado)</label>
+            </div>
+
+            <div class="section-divider">Tamaño, Espacio y Autogrowth</div>
+
+            <div class="field">
+              <label for="dbDataSize">Tamaño Data asignado (MB)</label>
+              <input class="input" id="dbDataSize" type="number" min="1" step="0.1" value="10240" />
+            </div>
+            <div class="field">
+              <label for="dbDataUsed">Data usado (MB)</label>
+              <input class="input" id="dbDataUsed" type="number" min="0" step="0.1" value="6400" />
+            </div>
+            <div class="field">
+              <label for="dbGrowthDesc">Configuración Autogrowth</label>
+              <input class="input mono" id="dbGrowthDesc" placeholder="Ej: 256 MB o 10%" value="256 MB" />
+            </div>
+
+            <div class="field">
+              <label for="dbLogSize">Tamaño Log asignado (MB)</label>
+              <input class="input" id="dbLogSize" type="number" min="1" step="0.1" value="2048" />
+            </div>
+            <div class="field">
+              <label for="dbLogUsed">Log usado (MB)</label>
+              <input class="input" id="dbLogUsed" type="number" min="0" step="0.1" value="380" />
+            </div>
+            <div class="field">
+              <label for="dbConnections">Conexiones activas</label>
+              <input class="input" id="dbConnections" type="number" min="0" value="18" />
+            </div>
+
+            <div class="section-divider">Backups, Integridad y Rendimiento</div>
+
+            <div class="field">
+              <label for="dbLastFull">Último Backup Full</label>
+              <input class="input" id="dbLastFull" type="datetime-local" />
+            </div>
+            <div class="field">
+              <label for="dbLastLog">Último Backup Log</label>
+              <input class="input" id="dbLastLog" type="datetime-local" />
+            </div>
+            <div class="field">
+              <label for="dbLastCheckdb">Último DBCC CHECKDB</label>
+              <input class="input" id="dbLastCheckdb" type="date" />
+            </div>
+
+            <div class="field">
+              <label for="dbMaxFrag">Fragmentación máx. índices (%)</label>
+              <input class="input" id="dbMaxFrag" type="number" min="0" max="100" step="0.1" value="12" />
+            </div>
+            <div class="field">
+              <label for="dbFragCount">Índices ≥ 30% fragmentación</label>
+              <input class="input" id="dbFragCount" type="number" min="0" value="0" />
+            </div>
+            <div class="field">
+              <label for="dbStaleStats">Estadísticas desactualizadas</label>
+              <input class="input" id="dbStaleStats" type="number" min="0" value="2" />
+            </div>
+
+            <div class="field">
+              <label for="dbMissingIdx">Índices faltantes sugeridos</label>
+              <input class="input" id="dbMissingIdx" type="number" min="0" value="1" />
+            </div>
+            <div class="field">
+              <label for="dbCpuPct">Participación CPU (%)</label>
+              <input class="input" id="dbCpuPct" type="number" min="0" max="100" step="0.1" value="18" />
+            </div>
+            <div class="field">
+              <label for="dbNotes">Notas / Aplicación</label>
+              <input class="input" id="dbNotes" placeholder="Sistema propietario, criticidad..." />
+            </div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn" data-close-modal="dbModal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar base de datos</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: DETALLE DE BASE DE DATOS -->
+  <div class="backdrop" id="detailModal">
+    <div class="modal wide">
+      <div class="modal-head">
+        <div>
+          <h3 id="detailModalTitle">Detalle de Base de Datos</h3>
+          <div class="card-sub" id="detailModalSub"></div>
+        </div>
+        <button class="btn btn-ghost btn-icon" data-close-modal="detailModal">✕</button>
+      </div>
+      <div class="modal-body" id="detailModalBody"></div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="detailEditBtn">Editar métricas</button>
+        <button type="button" class="btn btn-primary" data-close-modal="detailModal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRMACIÓN -->
+  <div class="backdrop" id="confirmModal">
+    <div class="modal narrow">
+      <div class="modal-head">
+        <h3 id="confirmTitle">Confirmar acción</h3>
+        <button class="btn btn-ghost btn-icon" data-close-modal="confirmModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmMessage" style="margin:0;color:var(--text-muted);"></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" data-close-modal="confirmModal">Cancelar</button>
+        <button type="button" class="btn btn-danger" id="confirmOkBtn">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const STORAGE_KEY = "sqlpulse_monitor_v1";
+      const THEME_KEY = "sqlpulse_theme_v1";
+
+      const hoursAgoIso = (h) => {
+        const d = new Date(Date.now() - h * 3600 * 1000);
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      };
+
+      const daysAgoDate = (days) => {
+        const d = new Date(Date.now() - days * 86400 * 1000);
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      };
+
+      const uid = (prefix) => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+
+      function buildDemoState() {
+        const i1 = "inst_prod01";
+        const i2 = "inst_prod02";
+        const i3 = "inst_qa01";
+        return {
+          updatedAt: new Date().toISOString(),
+          instances: [
+            {
+              id: i1,
+              name: "PROD-SQL01",
+              env: "PROD",
+              host: "10.20.1.15",
+              port: 1433,
+              instanceName: "MSSQLSERVER",
+              status: "ONLINE",
+              version: "SQL Server 2022 (16.x)",
+              edition: "Enterprise",
+              cpu: 44.5,
+              mem: 76.2,
+              ple: 2450,
+              uptime: 68,
+              auth: "sql_monitor_ro",
+              role: "AlwaysOn Primary",
+              notes: "Cluster principal transaccional ERP y Facturación."
+            },
+            {
+              id: i2,
+              name: "PROD-SQL02-DW",
+              env: "PROD",
+              host: "10.20.1.22",
+              port: 1433,
+              instanceName: "BI_PROD",
+              status: "DEGRADED",
+              version: "SQL Server 2019 (15.x)",
+              edition: "Enterprise",
+              cpu: 86.4,
+              mem: 91.8,
+              ple: 210,
+              uptime: 19,
+              auth: "DOMAIN\\svc_dba_ro",
+              role: "Standalone Reporting",
+              notes: "Pico de consultas ETL y tableros ejecutivos."
+            },
+            {
+              id: i3,
+              name: "QA-SQL01",
+              env: "QA",
+              host: "10.20.4.10",
+              port: 1433,
+              instanceName: "SQL2019QA",
+              status: "ONLINE",
+              version: "SQL Server 2019 (15.x)",
+              edition: "Developer",
+              cpu: 18.0,
+              mem: 52.4,
+              ple: 4100,
+              uptime: 12,
+              auth: "sql_qa_ro",
+              role: "Standalone",
+              notes: "Ambiente de validación previa a despliegue."
+            }
+          ],
+          databases: [
+            {
+              id: "db_erp",
+              instanceId: i1,
+              name: "ERP_Core",
+              state: "ONLINE",
+              recovery: "FULL",
+              compat: 160,
+              pageVerify: "CHECKSUM",
+              autoShrink: false,
+              autoClose: false,
+              percentGrowth: false,
+              growthDesc: "512 MB",
+              dataSize: 184320,
+              dataUsed: 132700,
+              logSize: 20480,
+              logUsed: 2450,
+              connections: 112,
+              lastFull: hoursAgoIso(6),
+              lastLog: hoursAgoIso(0.5),
+              lastCheckdb: daysAgoDate(2),
+              maxFrag: 14.2,
+              fragCount: 0,
+              staleStats: 2,
+              missingIdx: 1,
+              cpuPct: 38.4,
+              notes: "Base principal de operaciones ERP."
+            },
+            {
+              id: "db_fact",
+              instanceId: i1,
+              name: "Facturacion_Electronica",
+              state: "ONLINE",
+              recovery: "FULL",
+              compat: 160,
+              pageVerify: "CHECKSUM",
+              autoShrink: false,
+              autoClose: false,
+              percentGrowth: false,
+              growthDesc: "256 MB",
+              dataSize: 61440,
+              dataUsed: 52800,
+              logSize: 10240,
+              logUsed: 7100,
+              connections: 54,
+              lastFull: hoursAgoIso(11),
+              lastLog: hoursAgoIso(3.5),
+              lastCheckdb: daysAgoDate(5),
+              maxFrag: 27.6,
+              fragCount: 0,
+              staleStats: 8,
+              missingIdx: 3,
+              cpuPct: 24.1,
+              notes: "Revisar crecimiento de log y job de backup de log."
+            },
+            {
+              id: "db_nomina",
+              instanceId: i1,
+              name: "Nomina_RRHH",
+              state: "ONLINE",
+              recovery: "FULL",
+              compat: 150,
+              pageVerify: "CHECKSUM",
+              autoShrink: false,
+              autoClose: false,
+              percentGrowth: false,
+              growthDesc: "128 MB",
+              dataSize: 20480,
+              dataUsed: 11200,
+              logSize: 4096,
+              logUsed: 420,
+              connections: 16,
+              lastFull: hoursAgoIso(5),
+              lastLog: hoursAgoIso(0.4),
+              lastCheckdb: daysAgoDate(1),
+              maxFrag: 6.4,
+              fragCount: 0,
+              staleStats: 0,
+              missingIdx: 0,
+              cpuPct: 6.2,
+              notes: "Cumplimiento óptimo."
+            },
+            {
+              id: "db_dwh",
+              instanceId: i2,
+              name: "DWH_Comercial",
+              state: "ONLINE",
+              recovery: "SIMPLE",
+              compat: 150,
+              pageVerify: "TORN_PAGE_DETECTION",
+              autoShrink: false,
+              autoClose: false,
+              percentGrowth: true,
+              growthDesc: "10%",
+              dataSize: 409600,
+              dataUsed: 378200,
+              logSize: 32768,
+              logUsed: 12400,
+              connections: 41,
+              lastFull: hoursAgoIso(41),
+              lastLog: "",
+              lastCheckdb: daysAgoDate(16),
+              maxFrag: 48.9,
+              fragCount: 11,
+              staleStats: 24,
+              missingIdx: 7,
+              cpuPct: 62.0,
+              notes: "Requiere ventana urgente para REBUILD y ampliar disco."
+            },
+            {
+              id: "db_staging",
+              instanceId: i2,
+              name: "ETL_Staging",
+              state: "ONLINE",
+              recovery: "SIMPLE",
+              compat: 150,
+              pageVerify: "CHECKSUM",
+              autoShrink: true,
+              autoClose: false,
+              percentGrowth: true,
+              growthDesc: "15%",
+              dataSize: 81920,
+              dataUsed: 49100,
+              logSize: 16384,
+              logUsed: 5900,
+              connections: 9,
+              lastFull: hoursAgoIso(18),
+              lastLog: "",
+              lastCheckdb: daysAgoDate(9),
+              maxFrag: 36.2,
+              fragCount: 5,
+              staleStats: 14,
+              missingIdx: 2,
+              cpuPct: 21.5,
+              notes: "AUTO_SHRINK activado por error tras migración."
+            },
+            {
+              id: "db_legacy",
+              instanceId: i2,
+              name: "Historico_2018",
+              state: "RECOVERY_PENDING",
+              recovery: "FULL",
+              compat: 120,
+              pageVerify: "NONE",
+              autoShrink: false,
+              autoClose: true,
+              percentGrowth: false,
+              growthDesc: "64 MB",
+              dataSize: 46080,
+              dataUsed: 41000,
+              logSize: 8192,
+              logUsed: 7900,
+              connections: 0,
+              lastFull: hoursAgoIso(96),
+              lastLog: hoursAgoIso(72),
+              lastCheckdb: daysAgoDate(34),
+              maxFrag: 52.0,
+              fragCount: 8,
+              staleStats: 19,
+              missingIdx: 0,
+              cpuPct: 0,
+              notes: "Base histórica fuera de servicio, revisar almacenamiento."
+            },
+            {
+              id: "db_qa_erp",
+              instanceId: i3,
+              name: "ERP_Core_QA",
+              state: "ONLINE",
+              recovery: "SIMPLE",
+              compat: 150,
+              pageVerify: "CHECKSUM",
+              autoShrink: false,
+              autoClose: false,
+              percentGrowth: false,
+              growthDesc: "256 MB",
+              dataSize: 32768,
+              dataUsed: 18400,
+              logSize: 4096,
+              logUsed: 310,
+              connections: 7,
+              lastFull: hoursAgoIso(10),
+              lastLog: "",
+              lastCheckdb: daysAgoDate(4),
+              maxFrag: 9.1,
+              fragCount: 0,
+              staleStats: 1,
+              missingIdx: 0,
+              cpuPct: 12.0,
+              notes: "Copia enmascarada semanal de producción."
+            }
+          ],
+          logs: [
+            {
+              id: uid("log"),
+              ts: new Date().toISOString(),
+              type: "info",
+              msg: "Datos de demostración inicializados (3 instancias, 7 bases de datos)."
+            }
+          ]
+        };
+      }
+
+      const COLLECTOR_TSQL = `/* ============================================================================
+   SQLPulse · Collector de Salud de Instancia + Bases de Datos (Solo Lectura)
+   Requiere SQL Server 2016+ (FOR JSON PATH).
+   Copia la salida JSON completa e impórtala en SQLPulse > Consultas T-SQL / JSON.
+============================================================================ */
+DECLARE @cpuPct DECIMAL(5,1) = (
+    SELECT TOP 1
+        CAST(record.value('(./Record/SchedulerMonitorEvent/SystemHealth/ProcessUtilization)[1]', 'int') AS DECIMAL(5,1))
+    FROM (
+        SELECT CONVERT(XML, record) AS record
+        FROM sys.dm_os_ring_buffers
+        WHERE ring_buffer_type = N'RING_BUFFER_SCHEDULER_MONITOR'
+          AND record LIKE '%<SystemHealth>%'
+    ) AS x
+);
+
+DECLARE @memPct DECIMAL(5,1) = (
+    SELECT CAST(
+        (total_physical_memory_kb - available_physical_memory_kb) * 100.0
+        / NULLIF(total_physical_memory_kb, 0) AS DECIMAL(5,1)
+    )
+    FROM sys.dm_os_sys_memory
+);
+
+DECLARE @ple INT = (
+    SELECT TOP 1 cntr_value
+    FROM sys.dm_os_performance_counters
+    WHERE counter_name = 'Page life expectancy'
+      AND object_name LIKE '%Buffer Manager%'
+);
+
+SELECT
+    @@SERVERNAME AS [name],
+    'PROD' AS [env],
+    CAST(CONNECTIONPROPERTY('local_net_address') AS VARCHAR(64)) AS [host],
+    ISNULL(CAST(CONNECTIONPROPERTY('local_tcp_port') AS INT), 1433) AS [port],
+    ISNULL(CAST(SERVERPROPERTY('InstanceName') AS VARCHAR(64)), 'MSSQLSERVER') AS [instanceName],
+    'ONLINE' AS [status],
+    'SQL Server ' + CAST(SERVERPROPERTY('ProductMajorVersion') AS VARCHAR(10)) + ' (' + CAST(SERVERPROPERTY('ProductVersion') AS VARCHAR(30)) + ')' AS [version],
+    CAST(SERVERPROPERTY('Edition') AS VARCHAR(80)) AS [edition],
+    ISNULL(@cpuPct, 0) AS [cpu],
+    ISNULL(@memPct, 0) AS [mem],
+    ISNULL(@ple, 0) AS [ple],
+    (SELECT DATEDIFF(DAY, sqlserver_start_time, GETDATE()) FROM sys.dm_os_sys_info) AS [uptime],
+    (
+        SELECT
+            d.name AS [name],
+            d.state_desc AS [state],
+            d.recovery_model_desc AS [recovery],
+            d.compatibility_level AS [compat],
+            d.page_verify_option_desc AS [pageVerify],
+            CAST(d.is_auto_shrink_on AS BIT) AS [autoShrink],
+            CAST(d.is_auto_close_on AS BIT) AS [autoClose],
+            ISNULL((SELECT TOP 1 CAST(mf.is_percent_growth AS BIT) FROM sys.master_files mf WHERE mf.database_id = d.database_id AND mf.type = 0), 0) AS [percentGrowth],
+            ISNULL((SELECT TOP 1 CASE WHEN mf.is_percent_growth = 1 THEN CAST(mf.growth AS VARCHAR(10)) + '%' ELSE CAST(mf.growth / 128 AS VARCHAR(10)) + ' MB' END FROM sys.master_files mf WHERE mf.database_id = d.database_id AND mf.type = 0), 'N/A') AS [growthDesc],
+            ISNULL((SELECT CAST(SUM(mf.size) / 128.0 AS DECIMAL(18,1)) FROM sys.master_files mf WHERE mf.database_id = d.database_id AND mf.type = 0), 0) AS [dataSize],
+            ISNULL((SELECT CAST(SUM(mf.size) / 128.0 AS DECIMAL(18,1)) FROM sys.master_files mf WHERE mf.database_id = d.database_id AND mf.type = 0), 0) AS [dataUsed],
+            ISNULL((SELECT CAST(SUM(mf.size) / 128.0 AS DECIMAL(18,1)) FROM sys.master_files mf WHERE mf.database_id = d.database_id AND mf.type = 1), 0) AS [logSize],
+            0 AS [logUsed],
+            (SELECT COUNT(*) FROM sys.dm_exec_sessions s WHERE s.database_id = d.database_id AND s.is_user_process = 1) AS [connections],
+            (SELECT CONVERT(VARCHAR(16), MAX(b.backup_finish_date), 126) FROM msdb.dbo.backupset b WHERE b.database_name = d.name AND b.type = 'D') AS [lastFull],
+            (SELECT CONVERT(VARCHAR(16), MAX(b.backup_finish_date), 126) FROM msdb.dbo.backupset b WHERE b.database_name = d.name AND b.type = 'L') AS [lastLog],
+            NULL AS [lastCheckdb],
+            0 AS [maxFrag],
+            0 AS [fragCount],
+            0 AS [staleStats],
+            (SELECT COUNT(*) FROM sys.dm_db_missing_index_details mid WHERE mid.database_id = d.database_id) AS [missingIdx],
+            0 AS [cpuPct]
+        FROM sys.databases d
+        WHERE d.database_id > 4
+        ORDER BY d.name
+        FOR JSON PATH
+    ) AS [databases]
+FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;`;
+
+      const CPU_TSQL = `/* Basado en RecursosDBCpu.sql: Consumo de CPU y lecturas por base de datos */
+WITH DB_CPU_Stats AS (
+    SELECT
+        DatabaseID,
+        DB_NAME(DatabaseID) AS DatabaseName,
+        SUM(total_worker_time) / 1000 AS CPU_Time_Ms,
+        SUM(total_logical_reads) AS Logical_Reads,
+        SUM(total_physical_reads) AS Physical_Reads,
+        SUM(execution_count) AS Execution_Count
+    FROM sys.dm_exec_query_stats AS qs
+    CROSS APPLY (
+        SELECT CONVERT(INT, value) AS DatabaseID
+        FROM sys.dm_exec_plan_attributes(qs.plan_handle)
+        WHERE attribute = N'dbid'
+    ) AS F_DB
+    GROUP BY DatabaseID
+)
+SELECT
+    ROW_NUMBER() OVER (ORDER BY CPU_Time_Ms DESC) AS Posicion,
+    DatabaseName,
+    CPU_Time_Ms,
+    CAST(CPU_Time_Ms * 100.0 / NULLIF(SUM(CPU_Time_Ms) OVER(), 0) AS DECIMAL(5,2)) AS CPU_Pct,
+    Logical_Reads,
+    Physical_Reads,
+    Execution_Count
+FROM DB_CPU_Stats
+WHERE DatabaseID > 4 AND DatabaseID <> 32767
+ORDER BY CPU_Time_Ms DESC
+OPTION (RECOMPILE);`;
+
+      // State
+      let state = loadState();
+      let currentView = "dashboard";
+      let currentInvTab = "instances";
+      let confirmHandler = null;
+      let detailDbId = null;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.instances) && Array.isArray(parsed.databases)) {
+              parsed.logs = Array.isArray(parsed.logs) ? parsed.logs : [];
+              return parsed;
+            }
+          }
+        } catch (_) {}
+        return buildDemoState();
+      }
+
+      function saveState(logMessage, logType = "info") {
+        state.updatedAt = new Date().toISOString();
+        if (logMessage) {
+          state.logs.unshift({
+            id: uid("log"),
+            ts: new Date().toISOString(),
+            type: logType,
+            msg: logMessage
+          });
+          if (state.logs.length > 60) state.logs.length = 60;
+        }
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (_) {
+          toast("No se pudo guardar en localStorage (espacio insuficiente).", "crit");
+        }
+      }
+
+      // Utilities
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function formatSizeMB(mb) {
+        const val = Number(mb) || 0;
+        if (val >= 1048576) return `${(val / 1048576).toFixed(2)} TB`;
+        if (val >= 1024) return `${(val / 1024).toFixed(1)} GB`;
+        return `${val.toFixed(0)} MB`;
+      }
+
+      function hoursSince(iso) {
+        if (!iso) return null;
+        const t = new Date(iso).getTime();
+        if (Number.isNaN(t)) return null;
+        return (Date.now() - t) / 3600000;
+      }
+
+      function daysSince(dateStr) {
+        if (!dateStr) return null;
+        const t = new Date(dateStr).getTime();
+        if (Number.isNaN(t)) return null;
+        return (Date.now() - t) / 86400000;
+      }
+
+      function formatRelativeHours(h) {
+        if (h === null) return "Sin registro";
+        if (h < 1) return `hace ${Math.max(1, Math.round(h * 60))} min`;
+        if (h < 48) return `hace ${h.toFixed(1)} h`;
+        return `hace ${(h / 24).toFixed(1)} d`;
+      }
+
+      function formatShortTime(iso) {
+        if (!iso) return "—";
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return "—";
+        return d.toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+      }
+
+      function toast(msg, type = "ok") {
+        const box = document.getElementById("toasts");
+        const el = document.createElement("div");
+        el.className = `toast ${type}`;
+        el.textContent = msg;
+        box.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = "0";
+          el.style.transition = "opacity 0.2s ease";
+          setTimeout(() => el.remove(), 220);
+        }, 3200);
+      }
+
+      function copyText(text, label = "Copiado al portapapeles") {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => toast(label, "ok")).catch(() => fallbackCopy(text, label));
+        } else {
+          fallbackCopy(text, label);
+        }
+      }
+
+      function fallbackCopy(text, label) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          toast(label, "ok");
+        } catch (_) {
+          toast("No se pudo copiar automáticamente.", "warn");
+        }
+        ta.remove();
+      }
+
+      // Health evaluation engine
+      function evaluateInstance(inst) {
+        const issues = [];
+        let score = 100;
+        if (inst.status === "OFFLINE") {
+          score = 0;
+          issues.push({ sev: "crit", title: "Instancia OFFLINE", desc: "El servidor no está respondiendo." });
+        } else if (inst.status === "DEGRADED") {
+          score -= 25;
+          issues.push({ sev: "warn", title: "Estado DEGRADADA", desc: "Se reporta rendimiento reducido en la instancia." });
+        }
+        if (inst.status !== "OFFLINE") {
+          if (inst.cpu >= 85) {
+            score -= 20;
+            issues.push({ sev: "crit", title: `CPU elevada (${inst.cpu}%)`, desc: "Revisar consultas costosas con RecursosDBCpu.sql." });
+          } else if (inst.cpu >= 70) {
+            score -= 10;
+            issues.push({ sev: "warn", title: `CPU alta (${inst.cpu}%)`, desc: "Monitorear tendencia de carga." });
+          }
+          if (inst.mem >= 90) {
+            score -= 15;
+            issues.push({ sev: "crit", title: `Memoria saturada (${inst.mem}%)`, desc: "Presión de memoria elevada." });
+          } else if (inst.mem >= 80) {
+            score -= 7;
+            issues.push({ sev: "warn", title: `Memoria alta (${inst.mem}%)`, desc: "Vigilar Max Server Memory." });
+          }
+          if (inst.ple > 0 && inst.ple < 300) {
+            score -= 15;
+            issues.push({ sev: "warn", title: `PLE bajo (${inst.ple}s)`, desc: "Page Life Expectancy por debajo de 300s sugiere presión en buffer pool." });
+          }
+        }
+        score = Math.max(0, Math.min(100, Math.round(score)));
+        const level = score >= 80 ? "ok" : score >= 55 ? "warn" : "crit";
+        return { score, level, issues };
+      }
+
+      function evaluateDatabase(db, inst) {
+        const issues = [];
+        const fixes = [];
+        let score = 100;
+        const fullH = hoursSince(db.lastFull);
+        const logH = hoursSince(db.lastLog);
+        const checkDays = daysSince(db.lastCheckdb);
+        const dataPct = db.dataSize > 0 ? (db.dataUsed / db.dataSize) * 100 : 0;
+        const logPct = db.logSize > 0 ? (db.logUsed / db.logSize) * 100 : 0;
+        const safeName = `[${db.name.replace(/]/g, "]]")}]`;
+
+        if (db.state !== "ONLINE") {
+          score -= 55;
+          issues.push({ sev: "crit", title: `Estado ${db.state}`, desc: `La base no está ONLINE.` });
+          fixes.push(`-- Revisar estado de ${safeName} (actual: ${db.state})\nSELECT name, state_desc FROM sys.databases WHERE name = N'${db.name.replace(/'/g, "''")}';`);
+        }
+
+        if (db.autoShrink) {
+          score -= 12;
+          issues.push({ sev: "warn", title: "AUTO_SHRINK activo", desc: "Causa fragmentación severa y overhead de I/O." });
+          fixes.push(`ALTER DATABASE ${safeName} SET AUTO_SHRINK OFF WITH NO_WAIT;`);
+        }
+
+        if (db.autoClose) {
+          score -= 12;
+          issues.push({ sev: "warn", title: "AUTO_CLOSE activo", desc: "Provoca cierres y reaperturas continuas afectando caché." });
+          fixes.push(`ALTER DATABASE ${safeName} SET AUTO_CLOSE OFF WITH NO_WAIT;`);
+        }
+
+        if (db.pageVerify !== "CHECKSUM") {
+          score -= db.pageVerify === "NONE" ? 15 : 8;
+          issues.push({ sev: db.pageVerify === "NONE" ? "crit" : "warn", title: `PAGE_VERIFY en ${db.pageVerify}`, desc: "Se recomienda CHECKSUM para detectar corrupción de páginas." });
+          fixes.push(`ALTER DATABASE ${safeName} SET PAGE_VERIFY CHECKSUM WITH NO_WAIT;`);
+        }
+
+        if (db.percentGrowth) {
+          score -= 8;
+          issues.push({ sev: "warn", title: `Autogrowth en % (${db.growthDesc || "%"})`, desc: "Cambiar a incremento fijo en MB para evitar pausas largas." });
+          fixes.push(`-- Ajustar nombre lógico antes de ejecutar en ${safeName}\n-- ALTER DATABASE ${safeName} MODIFY FILE (NAME = N'logical_data_name', FILEGROWTH = 256MB);`);
+        }
+
+        if (fullH === null || fullH > 48) {
+          score -= 22;
+          issues.push({ sev: "crit", title: "Backup Full vencido o inexistente", desc: `Último Full: ${formatRelativeHours(fullH)}.` });
+          fixes.push(`BACKUP DATABASE ${safeName} TO DISK = N'D:\\Backups\\${db.name}_Full.bak' WITH COMPRESSION, CHECKSUM, STATS = 10;`);
+        } else if (fullH > 24) {
+          score -= 10;
+          issues.push({ sev: "warn", title: "Backup Full > 24h", desc: `Último Full: ${formatRelativeHours(fullH)}.` });
+        }
+
+        if (db.recovery === "FULL") {
+          if (logH === null || logH > 6) {
+            score -= 18;
+            issues.push({ sev: "crit", title: "Backup Log atrasado (modelo FULL)", desc: `Último Log: ${formatRelativeHours(logH)}. Riesgo de llenado del LDF.` });
+            fixes.push(`BACKUP LOG ${safeName} TO DISK = N'D:\\Backups\\${db.name}_Log.trn' WITH COMPRESSION, CHECKSUM;`);
+          } else if (logH > 2) {
+            score -= 8;
+            issues.push({ sev: "warn", title: "Backup Log > 2h", desc: `Último Log: ${formatRelativeHours(logH)}.` });
+          }
+        }
+
+        if (dataPct >= 90) {
+          score -= 14;
+          issues.push({ sev: "crit", title: `Data casi lleno (${dataPct.toFixed(1)}%)`, desc: `${formatSizeMB(db.dataUsed)} / ${formatSizeMB(db.dataSize)}.` });
+        } else if (dataPct >= 80) {
+          score -= 6;
+          issues.push({ sev: "warn", title: `Data alto (${dataPct.toFixed(1)}%)`, desc: `Planificar ampliación de archivo de datos.` });
+        }
+
+        if (logPct >= 85) {
+          score -= 14;
+          issues.push({ sev: "crit", title: `Log casi lleno (${logPct.toFixed(1)}%)`, desc: `${formatSizeMB(db.logUsed)} / ${formatSizeMB(db.logSize)}.` });
+        } else if (logPct >= 65) {
+          score -= 6;
+          issues.push({ sev: "warn", title: `Uso elevado de Log (${logPct.toFixed(1)}%)`, desc: `Verificar transacciones activas o respaldos de log.` });
+        }
+
+        if (db.maxFrag >= 30 || db.fragCount > 0) {
+          score -= 10;
+          issues.push({ sev: "warn", title: `Fragmentación crítica (${db.maxFrag}%)`, desc: `${db.fragCount || 1} índice(s) ≥ 30% requieren REBUILD.` });
+          fixes.push(`-- Mantenimiento de índices en ${safeName} (ver IndexOptimize.sql / DIAGNoSTICODESALUD)\nUSE ${safeName}; EXEC dbo.IndexOptimize @Databases = '${db.name.replace(/'/g, "''")}', @FragmentationLevel2 = 30;`);
+        } else if (db.maxFrag >= 15) {
+          score -= 4;
+          issues.push({ sev: "info", title: `Fragmentación moderada (${db.maxFrag}%)`, desc: "Se sugiere REORGANIZE en mantenimiento programado." });
+        }
+
+        if (db.staleStats >= 10) {
+          score -= 7;
+          issues.push({ sev: "warn", title: `${db.staleStats} estadísticas desactualizadas`, desc: "Puede degradar los planes de ejecución." });
+          fixes.push(`USE ${safeName}; EXEC sp_updatestats;`);
+        } else if (db.staleStats >= 5) {
+          score -= 3;
+          issues.push({ sev: "info", title: `${db.staleStats} estadísticas por actualizar`, desc: "Programar UPDATE STATISTICS." });
+        }
+
+        if (checkDays === null || checkDays > 14) {
+          score -= 8;
+          issues.push({ sev: "warn", title: "DBCC CHECKDB vencido (>14d)", desc: `Última revisión: ${checkDays === null ? "sin registro" : `hace ${Math.round(checkDays)}d`}.` });
+          fixes.push(`DBCC CHECKDB (${safeName}) WITH NO_INFOMSGS, ALL_ERRORMSGS;`);
+        }
+
+        if (db.missingIdx >= 5) {
+          issues.push({ sev: "info", title: `${db.missingIdx} índices faltantes sugeridos`, desc: "Evaluar impacto antes de crear índices en producción." });
+        }
+
+        if (inst && inst.status === "OFFLINE") {
+          score = Math.min(score, 20);
+          issues.unshift({ sev: "crit", title: "Instancia anfitriona OFFLINE", desc: `La instancia ${inst.name} no está disponible.` });
+        }
+
+        score = Math.max(0, Math.min(100, Math.round(score)));
+        const hasCrit = issues.some((i) => i.sev === "crit");
+        const level = hasCrit || score < 55 ? "crit" : score < 80 ? "warn" : "ok";
+        return { score, level, issues, fixes, fullH, logH, checkDays, dataPct, logPct };
+      }
+
+      // Filtering helpers
+      function getScopedData() {
+        const env = document.getElementById("globalEnvFilter").value;
+        const instFilter = document.getElementById("globalInstFilter").value;
+        const instances = state.instances.filter((i) => {
+          if (env !== "ALL" && i.env !== env) return false;
+          if (instFilter !== "ALL" && i.id !== instFilter) return false;
+          return true;
+        });
+        const instMap = new Map(state.instances.map((i) => [i.id, i]));
+        const allowedIds = new Set(instances.map((i) => i.id));
+        const databases = state.databases.filter((d) => allowedIds.has(d.instanceId));
+        return { instances, databases, instMap };
+      }
+
+      function populateGlobalInstFilter() {
+        const sel = document.getElementById("globalInstFilter");
+        const current = sel.value;
+        const env = document.getElementById("globalEnvFilter").value;
+        const list = state.instances.filter((i) => env === "ALL" || i.env === env);
+        sel.innerHTML = `<option value="ALL">Todas las instancias (${list.length})</option>` +
+          list.map((i) => `<option value="${escapeHtml(i.id)}">${escapeHtml(i.name)} · ${escapeHtml(i.env)}</option>`).join("");
+        if (list.some((i) => i.id === current)) sel.value = current;
+      }
+
+      function collectAllAlerts(instances, databases, instMap) {
+        const alerts = [];
+        for (const inst of instances) {
+          const ev = evaluateInstance(inst);
+          for (const issue of ev.issues) {
+            alerts.push({
+              sev: issue.sev,
+              scope: "Instancia",
+              target: inst.name,
+              env: inst.env,
+              title: issue.title,
+              desc: issue.desc,
+              instId: inst.id,
+              dbId: null
+            });
+          }
+        }
+        for (const db of databases) {
+          const inst = instMap.get(db.instanceId);
+          const ev = evaluateDatabase(db, inst);
+          for (const issue of ev.issues) {
+            alerts.push({
+              sev: issue.sev,
+              scope: "Base de datos",
+              target: `${inst ? inst.name : "?"} / ${db.name}`,
+              env: inst ? inst.env : "",
+              title: issue.title,
+              desc: issue.desc,
+              instId: db.instanceId,
+              dbId: db.id
+            });
+          }
+        }
+        const rank = { crit: 0, warn: 1, info: 2 };
+        alerts.sort((a, b) => (rank[a.sev] ?? 9) - (rank[b.sev] ?? 9));
+        return alerts;
+      }
+
+      function colorForPct(pct, warn = 75, crit = 90) {
+        if (pct >= crit) return "var(--crit)";
+        if (pct >= warn) return "var(--warn)";
+        return "var(--ok)";
+      }
+
+      function colorForLevel(level) {
+        return level === "ok" ? "var(--ok)" : level === "warn" ? "var(--warn)" : "var(--crit)";
+      }
+
+      function labelForLevel(level) {
+        return level === "ok" ? "Saludable" : level === "warn" ? "Advertencia" : "Crítico";
+      }
+
+      function renderDonutSvg(segments, centerValue, centerLabel) {
+        const total = segments.reduce((a, s) => a + s.value, 0);
+        const size = 152;
+        const r = 56;
+        const cx = size / 2;
+        const cy = size / 2;
+        const circ = 2 * Math.PI * r;
+        let offset = 0;
+
+        const circles = total === 0
+          ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--border)" stroke-width="18" />`
+          : segments.filter((s) => s.value > 0).map((s) => {
+              const frac = s.value / total;
+              const dash = frac * circ;
+              const html = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${s.color}" stroke-width="18" stroke-dasharray="${dash} ${circ - dash}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${cx} ${cy})" />`;
+              offset += dash;
+              return html;
+            }).join("");
+
+        return `
+          <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-label="${escapeHtml(centerLabel)}">
+            <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--surface-2)" stroke-width="18" />
+            ${circles}
+            <text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="var(--text)" font-size="24" font-weight="800">${escapeHtml(centerValue)}</text>
+            <text x="${cx}" y="${cy + 16}" text-anchor="middle" fill="var(--text-dim)" font-size="11" font-weight="600">${escapeHtml(centerLabel)}</text>
+          </svg>`;
+      }
+
+      // Renderers
+      function renderAll() {
+        populateGlobalInstFilter();
+        const { instances, databases, instMap } = getScopedData();
+        const allAlertsGlobal = collectAllAlerts(state.instances, state.databases, instMap);
+        const critGlobal = allAlertsGlobal.filter((a) => a.sev === "crit").length;
+        const warnGlobal = allAlertsGlobal.filter((a) => a.sev === "warn").length;
+
+        const alertBadge = document.getElementById("navAlertBadge");
+        alertBadge.textContent = critGlobal + warnGlobal;
+        alertBadge.className = "nav-badge" + (critGlobal > 0 ? " crit" : warnGlobal > 0 ? " warn" : "");
+        document.getElementById("navInstBadge").textContent = state.instances.length;
+        document.getElementById("navDbBadge").textContent = state.databases.length;
+        document.getElementById("tabInstCount").textContent = state.instances.length;
+        document.getElementById("tabDbCount").textContent = state.databases.length;
+        document.getElementById("lastSyncText").textContent = `Actualizado ${formatShortTime(state.updatedAt)}`;
+
+        renderDashboard(instances, databases, instMap);
+        renderInventory(instances, databases, instMap);
+        renderHealthView(databases, instMap);
+        renderStorageView(databases, instMap);
+        renderAlertsView(instances, databases, instMap);
+      }
+
+      function renderDashboard(instances, databases, instMap) {
+        const evals = databases.map((d) => ({ db: d, inst: instMap.get(d.instanceId), ev: evaluateDatabase(d, instMap.get(d.instanceId)) }));
+        const alerts = collectAllAlerts(instances, databases, instMap);
+        const critAlerts = alerts.filter((a) => a.sev === "crit").length;
+        const warnAlerts = alerts.filter((a) => a.sev === "warn").length;
+        const okCount = evals.filter((x) => x.ev.level === "ok").length;
+        const warnCount = evals.filter((x) => x.ev.level === "warn").length;
+        const critCount = evals.filter((x) => x.ev.level === "crit").length;
+        const avgScore = evals.length ? Math.round(evals.reduce((a, x) => a + x.ev.score, 0) / evals.length) : 0;
+        const instOnline = instances.filter((i) => i.status === "ONLINE").length;
+        const totalAlloc = databases.reduce((a, d) => a + (Number(d.dataSize) || 0) + (Number(d.logSize) || 0), 0);
+        const totalUsed = databases.reduce((a, d) => a + (Number(d.dataUsed) || 0) + (Number(d.logUsed) || 0), 0);
+        const usedPct = totalAlloc > 0 ? (totalUsed / totalAlloc) * 100 : 0;
+        const overdueBackups = evals.filter((x) => x.ev.fullH === null || x.ev.fullH > 24 || (x.db.recovery === "FULL" && (x.ev.logH === null || x.ev.logH > 2))).length;
+
+        document.getElementById("dashboardKpis").innerHTML = `
+          <div class="kpi-card" style="--kpi-accent:var(--primary)">
+            <div class="kpi-label">Instancias</div>
+            <div class="kpi-value">${instances.length}</div>
+            <div class="kpi-foot">${instOnline} online · ${instances.length - instOnline} atención</div>
+          </div>
+          <div class="kpi-card" style="--kpi-accent:var(--info)">
+            <div class="kpi-label">Bases Monitoreadas</div>
+            <div class="kpi-value">${databases.length}</div>
+            <div class="kpi-foot">${databases.filter((d) => d.state === "ONLINE").length} en línea</div>
+          </div>
+          <div class="kpi-card" style="--kpi-accent:${colorForLevel(avgScore >= 80 ? "ok" : avgScore >= 55 ? "warn" : "crit")}">
+            <div class="kpi-label">Salud Promedio</div>
+            <div class="kpi-value">${evals.length ? `${avgScore}%` : "—"}</div>
+            <div class="kpi-foot">${okCount} sanas · ${critCount} críticas</div>
+          </div>
+          <div class="kpi-card" style="--kpi-accent:${critAlerts ? "var(--crit)" : warnAlerts ? "var(--warn)" : "var(--ok)"}">
+            <div class="kpi-label">Alertas Activas</div>
+            <div class="kpi-value">${critAlerts + warnAlerts}</div>
+            <div class="kpi-foot">${critAlerts} críticas · ${warnAlerts} advert.</div>
+          </div>
+          <div class="kpi-card" style="--kpi-accent:${overdueBackups ? "var(--crit)" : "var(--ok)"}">
+            <div class="kpi-label">Backups SLA</div>
+            <div class="kpi-value">${overdueBackups}</div>
+            <div class="kpi-foot">${overdueBackups ? "bases con respaldo vencido" : "todas al día"}</div>
+          </div>
+          <div class="kpi-card" style="--kpi-accent:${colorForPct(usedPct, 75, 90)}">
+            <div class="kpi-label">Espacio Usado</div>
+            <div class="kpi-value">${formatSizeMB(totalUsed)}</div>
+            <div class="kpi-foot">${usedPct.toFixed(1)}% de ${formatSizeMB(totalAlloc)}</div>
+          </div>
+        `;
+
+        // Resource chart
+        const resEl = document.getElementById("instResourceChart");
+        if (!instances.length) {
+          resEl.innerHTML = `<div class="empty"><h4>Sin instancias</h4><p>Registra una instancia SQL Server para visualizar CPU y memoria.</p></div>`;
+        } else {
+          resEl.innerHTML = `<div class="bar-chart">${instances.map((i) => `
+            <div class="bar-row">
+              <div class="bar-row-head">
+                <span class="bar-row-label">
+                  <span class="badge env-${escapeHtml(i.env)}" style="margin-right:6px">${escapeHtml(i.env)}</span>
+                  ${escapeHtml(i.name)}
+                </span>
+                <span class="bar-row-val">CPU ${i.cpu}% · RAM ${i.mem}% · PLE ${i.ple}s</span>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                <div class="bar-track" title="CPU: ${i.cpu}%"><div class="bar-fill" style="width:${Math.min(100, i.cpu)}%;background:${colorForPct(i.cpu, 70, 85)}"></div></div>
+                <div class="bar-track" title="Memoria: ${i.mem}%"><div class="bar-fill" style="width:${Math.min(100, i.mem)}%;background:${colorForPct(i.mem, 80, 90)}"></div></div>
+              </div>
+            </div>
+          `).join("")}</div>`;
+        }
+
+        // Donut chart
+        document.getElementById("healthDonutChart").innerHTML = `
+          <div class="donut-wrap">
+            ${renderDonutSvg([
+              { value: okCount, color: "var(--ok)" },
+              { value: warnCount, color: "var(--warn)" },
+              { value: critCount, color: "var(--crit)" }
+            ], evals.length ? `${avgScore}` : "—", "Score DBA")}
+            <div class="donut-legend">
+              <div class="legend-item"><span class="legend-swatch" style="background:var(--ok)"></span>Saludables<span class="legend-val">${okCount}</span></div>
+              <div class="legend-item"><span class="legend-swatch" style="background:var(--warn)"></span>Advertencia<span class="legend-val">${warnCount}</span></div>
+              <div class="legend-item"><span class="legend-swatch" style="background:var(--crit)"></span>Críticas<span class="legend-val">${critCount}</span></div>
+            </div>
+          </div>
+        `;
+
+        // Top storage chart
+        const topDbs = [...databases].sort((a, b) => (b.dataUsed + b.logUsed) - (a.dataUsed + a.logUsed)).slice(0, 6);
+        const maxDbSize = topDbs.length ? Math.max(...topDbs.map((d) => d.dataSize + d.logSize), 1) : 1;
+        const topEl = document.getElementById("topStorageChart");
+        if (!topDbs.length) {
+          topEl.innerHTML = `<div class="empty"><h4>Sin bases de datos</h4><p>Agrega bases para comparar su tamaño.</p></div>`;
+        } else {
+          topEl.innerHTML = `<div class="bar-chart">${topDbs.map((d) => {
+            const inst = instMap.get(d.instanceId);
+            const dataW = (d.dataUsed / maxDbSize) * 100;
+            const logW = (d.logUsed / maxDbSize) * 100;
+            return `
+              <div class="bar-row" style="cursor:pointer" data-open-db="${escapeHtml(d.id)}">
+                <div class="bar-row-head">
+                  <span class="bar-row-label">${escapeHtml(d.name)} <span class="text-dim" style="font-weight:400">· ${escapeHtml(inst ? inst.name : "")}</span></span>
+                  <span class="bar-row-val">${formatSizeMB(d.dataUsed + d.logUsed)} / ${formatSizeMB(d.dataSize + d.logSize)}</span>
+                </div>
+                <div class="bar-track">
+                  <div class="bar-fill" style="width:${dataW}%;background:var(--primary)" title="Data usado: ${formatSizeMB(d.dataUsed)}"></div>
+                  <div class="bar-fill" style="width:${logW}%;background:var(--warn)" title="Log usado: ${formatSizeMB(d.logUsed)}"></div>
+                </div>
+              </div>
+            `;
+          }).join("")}
+          <div style="display:flex;gap:14px;font-size:11.5px;color:var(--text-dim);margin-top:4px">
+            <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--primary);margin-right:5px"></span>Data usado</span>
+            <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--warn);margin-right:5px"></span>Log usado</span>
+          </div></div>`;
+        }
+
+        // Alerts card
+        const dashAlerts = alerts.slice(0, 6);
+        const daEl = document.getElementById("dashboardAlerts");
+        if (!dashAlerts.length) {
+          daEl.innerHTML = `<div class="empty"><h4>Sin alertas activas</h4><p>Todas las instancias y bases están dentro de los umbrales configurados.</p></div>`;
+        } else {
+          daEl.innerHTML = `<div class="alert-list">${dashAlerts.map(renderAlertItem).join("")}</div>`;
+        }
+
+        // Quick DB table
+        const dtEl = document.getElementById("dashboardDbTable");
+        if (!evals.length) {
+          dtEl.innerHTML = `<div class="empty"><h4>No hay bases de datos registradas</h4><p>Usa el botón "Registrar Base" para comenzar a monitorear tus bases.</p></div>`;
+        } else {
+          const sorted = [...evals].sort((a, b) => a.ev.score - b.ev.score);
+          dtEl.innerHTML = `
+            <table>
+              <thead>
+                <tr>
+                  <th>Base de Datos</th>
+                  <th>Instancia</th>
+                  <th>Salud</th>
+                  <th>Estado</th>
+                  <th>Espacio Data</th>
+                  <th>Último Full</th>
+                  <th>Último Log</th>
+                  <th style="text-align:right">Alertas</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${sorted.map(({ db, inst, ev }) => `
+                  <tr style="cursor:pointer" data-open-db="${escapeHtml(db.id)}">
+                    <td><strong>${escapeHtml(db.name)}</strong><div class="text-dim" style="font-size:11px">${escapeHtml(db.recovery)} · Compat ${db.compat}</div></td>
+                    <td>${escapeHtml(inst ? inst.name : "—")} ${inst ? `<span class="badge env-${escapeHtml(inst.env)}">${escapeHtml(inst.env)}</span>` : ""}</td>
+                    <td><span class="badge ${ev.level}"><span class="badge-dot"></span>${ev.score} · ${labelForLevel(ev.level)}</span></td>
+                    <td><span class="badge ${db.state === "ONLINE" ? "ok" : "crit"}">${escapeHtml(db.state)}</span></td>
+                    <td>
+                      <div class="meter-row">
+                        <div class="meter"><div class="meter-fill" style="width:${Math.min(100, ev.dataPct)}%;background:${colorForPct(ev.dataPct, 80, 90)}"></div></div>
+                        <span>${ev.dataPct.toFixed(0)}%</span>
+                      </div>
+                    </td>
+                    <td class="${ev.fullH === null || ev.fullH > 48 ? "" : "text-muted"}" style="${ev.fullH === null || ev.fullH > 48 ? "color:var(--crit);font-weight:600" : ""}">${formatRelativeHours(ev.fullH)}</td>
+                    <td style="${db.recovery === "FULL" && (ev.logH === null || ev.logH > 6) ? "color:var(--crit);font-weight:600" : "color:var(--text-muted)"}">${db.recovery === "FULL" ? formatRelativeHours(ev.logH) : "N/A (Simple)"}</td>
+                    <td class="num"><span class="badge ${ev.issues.some((i) => i.sev === "crit") ? "crit" : ev.issues.length ? "warn" : "ok"}">${ev.issues.length}</span></td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>`;
+        }
+      }
+
+      function renderInventory(instances, databases, instMap) {
+        const q = (document.getElementById("invSearch").value || "").trim().toLowerCase();
+        const hf = document.getElementById("invHealthFilter").value;
+
+        // Instances pane
+        const filtInst = instances.filter((i) => {
+          const ev = evaluateInstance(i);
+          if (hf !== "ALL" && ev.level !== hf) return false;
+          if (!q) return true;
+          return [i.name, i.host, i.instanceName, i.version, i.edition, i.env, i.role, i.notes]
+            .some((v) => String(v || "").toLowerCase().includes(q));
+        });
+
+        const ipEl = document.getElementById("invInstancesPane");
+        if (!filtInst.length) {
+          ipEl.innerHTML = `<div class="card"><div class="empty"><h4>No se encontraron instancias</h4><p>Registra una nueva instancia SQL Server o ajusta los filtros de búsqueda.</p><button class="btn btn-primary btn-sm" id="emptyAddInstBtn">+ Registrar Instancia</button></div></div>`;
+          const b = document.getElementById("emptyAddInstBtn");
+          if (b) b.onclick = () => openInstanceModal();
+        } else {
+          ipEl.innerHTML = `<div class="instance-grid">${filtInst.map((i) => {
+            const ev = evaluateInstance(i);
+            const dbCount = state.databases.filter((d) => d.instanceId === i.id).length;
+            const statusCls = i.status === "ONLINE" ? "ok" : i.status === "DEGRADED" ? "warn" : "crit";
+            return `
+              <div class="inst-card">
+                <div class="inst-head">
+                  <div>
+                    <div class="inst-name">
+                      ${escapeHtml(i.name)}
+                      <span class="badge env-${escapeHtml(i.env)}">${escapeHtml(i.env)}</span>
+                    </div>
+                    <div class="inst-host">${escapeHtml(i.host)}:${i.port}${i.instanceName ? `\\${escapeHtml(i.instanceName)}` : ""}</div>
+                  </div>
+                  <span class="badge ${statusCls}"><span class="badge-dot"></span>${escapeHtml(i.status)}</span>
+                </div>
+
+                <div style="font-size:12px;color:var(--text-muted)">
+                  ${escapeHtml(i.version)} · ${escapeHtml(i.edition)}${i.role ? ` · ${escapeHtml(i.role)}` : ""}
+                </div>
+
+                <div class="inst-meta">
+                  <div><span>CPU</span><strong style="color:${colorForPct(i.cpu, 70, 85)}">${i.cpu}%</strong></div>
+                  <div><span>Memoria</span><strong style="color:${colorForPct(i.mem, 80, 90)}">${i.mem}%</strong></div>
+                  <div><span>PLE / Bases</span><strong>${i.ple}s · ${dbCount}</strong></div>
+                </div>
+
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px">
+                  <span class="text-dim">Uptime: ${i.uptime} días · Score: <strong style="color:${colorForLevel(ev.level)}">${ev.score}</strong></span>
+                  <span class="badge ${ev.level}">${labelForLevel(ev.level)}</span>
+                </div>
+
+                <div class="inst-actions">
+                  <button class="btn btn-sm btn-primary" data-add-db-for="${escapeHtml(i.id)}">+ Base</button>
+                  <button class="btn btn-sm" data-edit-inst="${escapeHtml(i.id)}">Editar</button>
+                  <button class="btn btn-sm" data-filter-inst="${escapeHtml(i.id)}">Ver bases (${dbCount})</button>
+                  <button class="btn btn-sm btn-danger" style="margin-left:auto" data-del-inst="${escapeHtml(i.id)}">Eliminar</button>
+                </div>
+              </div>
+            `;
+          }).join("")}</div>`;
+        }
+
+        // Databases pane
+        const filtDbs = databases.filter((d) => {
+          const inst = instMap.get(d.instanceId);
+          const ev = evaluateDatabase(d, inst);
+          if (hf !== "ALL" && ev.level !== hf) return false;
+          if (!q) return true;
+          return [d.name, d.state, d.recovery, d.notes, inst ? inst.name : "", inst ? inst.env : ""]
+            .some((v) => String(v || "").toLowerCase().includes(q));
+        });
+
+        const dpEl = document.getElementById("invDatabasesPane");
+        if (!filtDbs.length) {
+          dpEl.innerHTML = `<div class="card"><div class="empty"><h4>No se encontraron bases de datos</h4><p>Registra una base de datos vinculada a cualquiera de tus instancias.</p><button class="btn btn-primary btn-sm" id="emptyAddDbBtn">+ Registrar Base de Datos</button></div></div>`;
+          const b = document.getElementById("emptyAddDbBtn");
+          if (b) b.onclick = () => openDatabaseModal();
+        } else {
+          dpEl.innerHTML = `
+            <div class="card"><div class="card-body flush"><div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Base de Datos</th>
+                    <th>Instancia</th>
+                    <th>Salud</th>
+                    <th>Estado / Recov.</th>
+                    <th>Data (Usado/Total)</th>
+                    <th>Log (Usado/Total)</th>
+                    <th>Frag. Máx</th>
+                    <th style="text-align:right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${filtDbs.map((d) => {
+                    const inst = instMap.get(d.instanceId);
+                    const ev = evaluateDatabase(d, inst);
+                    return `
+                      <tr>
+                        <td style="cursor:pointer" data-open-db="${escapeHtml(d.id)}"><strong>${escapeHtml(d.name)}</strong><div class="text-dim" style="font-size:11px">${escapeHtml(d.notes || `Compat ${d.compat}`)}</div></td>
+                        <td>${escapeHtml(inst ? inst.name : "—")} ${inst ? `<span class="badge env-${escapeHtml(inst.env)}">${escapeHtml(inst.env)}</span>` : ""}</td>
+                        <td><span class="badge ${ev.level}">${ev.score} · ${labelForLevel(ev.level)}</span></td>
+                        <td><span class="badge ${d.state === "ONLINE" ? "ok" : "crit"}">${escapeHtml(d.state)}</span><div class="text-dim" style="font-size:11px;margin-top:2px">${escapeHtml(d.recovery)}</div></td>
+                        <td class="mono">${formatSizeMB(d.dataUsed)} / ${formatSizeMB(d.dataSize)}<div class="text-dim">${ev.dataPct.toFixed(0)}%</div></td>
+                        <td class="mono">${formatSizeMB(d.logUsed)} / ${formatSizeMB(d.logSize)}<div class="text-dim">${ev.logPct.toFixed(0)}%</div></td>
+                        <td class="num" style="color:${d.maxFrag >= 30 ? "var(--crit)" : d.maxFrag >= 15 ? "var(--warn)" : "var(--ok)"};font-weight:700">${d.maxFrag}%</td>
+                        <td style="text-align:right;white-space:nowrap">
+                          <button class="btn btn-sm" data-open-db="${escapeHtml(d.id)}">Detalle</button>
+                          <button class="btn btn-sm" data-edit-db="${escapeHtml(d.id)}">Editar</button>
+                          <button class="btn btn-sm btn-danger" data-del-db="${escapeHtml(d.id)}">Eliminar</button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div></div></div>`;
+        }
+      }
+
+      function renderHealthView(databases, instMap) {
+        const el = document.getElementById("healthMatrixTable");
+        const fixBlocks = [];
+
+        if (!databases.length) {
+          el.innerHTML = `<div class="empty"><h4>Sin datos para diagnosticar</h4><p>Registra bases de datos para evaluar reglas de salud.</p></div>`;
+          document.getElementById("allFixesCode").textContent = "-- Sin bases registradas.";
+          return;
+        }
+
+        const rows = databases.map((d) => {
+          const inst = instMap.get(d.instanceId);
+          const ev = evaluateDatabase(d, inst);
+          if (ev.fixes.length) {
+            fixBlocks.push(`-- === ${inst ? inst.name : "INSTANCIA"} / ${d.name} (Score: ${ev.score}) ===\n${ev.fixes.join("\n")}`);
+          }
+          const fullCls = ev.fullH === null || ev.fullH > 48 ? "fail" : ev.fullH > 24 ? "warn" : "pass";
+          const logCls = d.recovery !== "FULL" ? "pass" : ev.logH === null || ev.logH > 6 ? "fail" : ev.logH > 2 ? "warn" : "pass";
+          const chkCls = ev.checkDays === null || ev.checkDays > 14 ? "warn" : "pass";
+          const fragCls = d.maxFrag >= 30 || d.fragCount > 0 ? "fail" : d.maxFrag >= 15 ? "warn" : "pass";
+          const statCls = d.staleStats >= 10 ? "fail" : d.staleStats >= 5 ? "warn" : "pass";
+
+          return `
+            <tr style="cursor:pointer" data-open-db="${escapeHtml(d.id)}">
+              <td><strong>${escapeHtml(d.name)}</strong><div class="text-dim" style="font-size:11px">${escapeHtml(inst ? inst.name : "—")}</div></td>
+              <td><span class="badge ${ev.level}">${ev.score}%</span></td>
+              <td><span class="chk ${d.autoShrink ? "fail" : "pass"}">${d.autoShrink ? "✗ ON" : "✓ OFF"}</span></td>
+              <td><span class="chk ${d.autoClose ? "fail" : "pass"}">${d.autoClose ? "✗ ON" : "✓ OFF"}</span></td>
+              <td><span class="chk ${d.pageVerify === "CHECKSUM" ? "pass" : d.pageVerify === "NONE" ? "fail" : "warn"}">${escapeHtml(d.pageVerify === "TORN_PAGE_DETECTION" ? "TORN" : d.pageVerify)}</span></td>
+              <td><span class="chk ${d.percentGrowth ? "warn" : "pass"}">${escapeHtml(d.growthDesc || (d.percentGrowth ? "%" : "MB"))}</span></td>
+              <td><span class="chk ${fullCls}">${formatRelativeHours(ev.fullH)}</span></td>
+              <td><span class="chk ${logCls}">${d.recovery === "FULL" ? formatRelativeHours(ev.logH) : "SIMPLE"}</span></td>
+              <td><span class="chk ${fragCls}">${d.maxFrag}%</span></td>
+              <td><span class="chk ${statCls}">${d.staleStats}</span></td>
+              <td><span class="chk ${chkCls}">${ev.checkDays === null ? "N/A" : `${Math.round(ev.checkDays)}d`}</span></td>
+            </tr>
+          `;
+        }).join("");
+
+        el.innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>Base / Instancia</th>
+                <th>Score</th>
+                <th>AUTO_SHRINK</th>
+                <th>AUTO_CLOSE</th>
+                <th>PAGE_VERIFY</th>
+                <th>Autogrowth</th>
+                <th>Full Backup</th>
+                <th>Log Backup</th>
+                <th>Frag. Máx</th>
+                <th>Stats Venc.</th>
+                <th>CHECKDB</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>`;
+
+        document.getElementById("allFixesCode").textContent = fixBlocks.length
+          ? fixBlocks.join("\n\n")
+          : "-- ✓ Excelente: no se requieren acciones de remediación para las bases filtradas.";
+      }
+
+      function renderStorageView(databases, instMap) {
+        const dataAlloc = databases.reduce((a, d) => a + (Number(d.dataSize) || 0), 0);
+        const dataUsed = databases.reduce((a, d) => a + (Number(d.dataUsed) || 0), 0);
+        const logAlloc = databases.reduce((a, d) => a + (Number(d.logSize) || 0), 0);
+        const logUsed = databases.reduce((a, d) => a + (Number(d.logUsed) || 0), 0);
+        const dataPct = dataAlloc ? (dataUsed / dataAlloc) * 100 : 0;
+        const logPct = logAlloc ? (logUsed / logAlloc) * 100 : 0;
+
+        document.getElementById("storageSummaryCard").innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div>
+              <div class="bar-row-head" style="margin-bottom:6px">
+                <span class="bar-row-label">Archivos de Datos (.mdf / .ndf)</span>
+                <span class="bar-row-val">${formatSizeMB(dataUsed)} usados de ${formatSizeMB(dataAlloc)} (${dataPct.toFixed(1)}%)</span>
+              </div>
+              <div class="stacked-bar">
+                <div class="stacked-seg" style="width:${dataPct}%;background:var(--primary)"></div>
+              </div>
+            </div>
+            <div>
+              <div class="bar-row-head" style="margin-bottom:6px">
+                <span class="bar-row-label">Archivos de Log (.ldf)</span>
+                <span class="bar-row-val">${formatSizeMB(logUsed)} usados de ${formatSizeMB(logAlloc)} (${logPct.toFixed(1)}%)</span>
+              </div>
+              <div class="stacked-bar">
+                <div class="stacked-seg" style="width:${logPct}%;background:var(--warn)"></div>
+              </div>
+            </div>
+            <div class="inst-meta">
+              <div><span>Total Asignado</span><strong>${formatSizeMB(dataAlloc + logAlloc)}</strong></div>
+              <div><span>Total Usado</span><strong>${formatSizeMB(dataUsed + logUsed)}</strong></div>
+              <div><span>Libre Disponible</span><strong style="color:var(--ok)">${formatSizeMB((dataAlloc - dataUsed) + (logAlloc - logUsed))}</strong></div>
+            </div>
+          </div>`;
+
+        const fullOk = databases.filter((d) => { const h = hoursSince(d.lastFull); return h !== null && h <= 24; }).length;
+        const fullDbs = databases.filter((d) => d.recovery === "FULL");
+        const logOk = fullDbs.filter((d) => { const h = hoursSince(d.lastLog); return h !== null && h <= 2; }).length;
+        const chkOk = databases.filter((d) => { const days = daysSince(d.lastCheckdb); return days !== null && days <= 7; }).length;
+
+        document.getElementById("backupSummaryCard").innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div class="bar-row">
+              <div class="bar-row-head"><span class="bar-row-label">Backup Full (≤ 24h)</span><span class="bar-row-val">${fullOk} / ${databases.length}</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width:${databases.length ? (fullOk / databases.length) * 100 : 0}%;background:var(--ok)"></div></div>
+            </div>
+            <div class="bar-row">
+              <div class="bar-row-head"><span class="bar-row-label">Backup Log en FULL (≤ 2h)</span><span class="bar-row-val">${logOk} / ${fullDbs.length}</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width:${fullDbs.length ? (logOk / fullDbs.length) * 100 : 100}%;background:var(--primary)"></div></div>
+            </div>
+            <div class="bar-row">
+              <div class="bar-row-head"><span class="bar-row-label">DBCC CHECKDB (≤ 7 días)</span><span class="bar-row-val">${chkOk} / ${databases.length}</span></div>
+              <div class="bar-track"><div class="bar-fill" style="width:${databases.length ? (chkOk / databases.length) * 100 : 0}%;background:var(--info)"></div></div>
+            </div>
+          </div>`;
+
+        const tbl = document.getElementById("storageTable");
+        if (!databases.length) {
+          tbl.innerHTML = `<div class="empty"><h4>Sin bases de datos</h4><p>Agrega bases para ver su ocupación y respaldos.</p></div>`;
+          return;
+        }
+        tbl.innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>Base / Instancia</th>
+                <th>Uso Data</th>
+                <th>Uso Log</th>
+                <th>Autogrowth</th>
+                <th>Último Backup Full</th>
+                <th>Último Backup Log</th>
+                <th>Último CHECKDB</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${databases.map((d) => {
+                const inst = instMap.get(d.instanceId);
+                const ev = evaluateDatabase(d, inst);
+                return `
+                  <tr style="cursor:pointer" data-open-db="${escapeHtml(d.id)}">
+                    <td><strong>${escapeHtml(d.name)}</strong><div class="text-dim" style="font-size:11px">${escapeHtml(inst ? inst.name : "—")} · ${escapeHtml(d.recovery)}</div></td>
+                    <td>
+                      <div class="meter-row">
+                        <div class="meter"><div class="meter-fill" style="width:${Math.min(100, ev.dataPct)}%;background:${colorForPct(ev.dataPct, 80, 90)}"></div></div>
+                        <span class="mono">${formatSizeMB(d.dataUsed)}/${formatSizeMB(d.dataSize)}</span>
+                      </div>
+                    </td>
+                    <td>
+                      <div class="meter-row">
+                        <div class="meter"><div class="meter-fill" style="width:${Math.min(100, ev.logPct)}%;background:${colorForPct(ev.logPct, 65, 85)}"></div></div>
+                        <span class="mono">${formatSizeMB(d.logUsed)}/${formatSizeMB(d.logSize)}</span>
+                      </div>
+                    </td>
+                    <td><span class="chk ${d.percentGrowth ? "warn" : "pass"}">${escapeHtml(d.growthDesc || (d.percentGrowth ? "%" : "MB"))}</span></td>
+                    <td>${formatShortTime(d.lastFull)}<div class="text-dim" style="font-size:11px">${formatRelativeHours(ev.fullH)}</div></td>
+                    <td>${d.recovery === "FULL" ? `${formatShortTime(d.lastLog)}<div class="text-dim" style="font-size:11px">${formatRelativeHours(ev.logH)}</div>` : `<span class="text-dim">No aplica (SIMPLE)</span>`}</td>
+                    <td>${d.lastCheckdb ? escapeHtml(d.lastCheckdb) : `<span style="color:var(--warn)">Sin registro</span>`}</td>
+                  </tr>`;
+              }).join("")}
+            </tbody>
+          </table>`;
+      }
+
+      function renderAlertItem(a) {
+        const sym = a.sev === "crit" ? "!" : a.sev === "warn" ? "▲" : "i";
+        const clickAttr = a.dbId ? `data-open-db="${escapeHtml(a.dbId)}" style="cursor:pointer"` : a.instId ? `data-edit-inst="${escapeHtml(a.instId)}" style="cursor:pointer"` : "";
+        return `
+          <div class="alert-item" ${clickAttr}>
+            <div class="alert-icon ${a.sev}">${sym}</div>
+            <div class="alert-body">
+              <div class="alert-title">${escapeHtml(a.title)}</div>
+              <div class="alert-desc">${escapeHtml(a.desc)}</div>
+              <div class="alert-meta">
+                <span>${escapeHtml(a.scope)}: <strong>${escapeHtml(a.target)}</strong></span>
+                ${a.env ? `<span class="badge env-${escapeHtml(a.env)}">${escapeHtml(a.env)}</span>` : ""}
+              </div>
+            </div>
+          </div>`;
+      }
+
+      function renderAlertsView(instances, databases, instMap) {
+        const sevFilter = document.getElementById("alertSeverityFilter").value;
+        const alerts = collectAllAlerts(instances, databases, instMap).filter((a) => sevFilter === "ALL" || a.sev === sevFilter);
+        const listEl = document.getElementById("allAlertsList");
+        if (!alerts.length) {
+          listEl.innerHTML = `<div class="empty"><h4>Sin alertas en este filtro</h4><p>Todo luce saludable.</p></div>`;
+        } else {
+          listEl.innerHTML = `<div class="alert-list">${alerts.map(renderAlertItem).join("")}</div>`;
+        }
+
+        const logEl = document.getElementById("eventLogList");
+        if (!state.logs.length) {
+          logEl.innerHTML = `<div class="empty"><h4>Bitácora vacía</h4><p>Aquí aparecerán los registros e importaciones.</p></div>`;
+        } else {
+          logEl.innerHTML = `<div class="alert-list">${state.logs.slice(0, 20).map((l) => `
+            <div class="alert-item">
+              <div class="alert-icon ${l.type === "crit" ? "crit" : l.type === "warn" ? "warn" : "info"}">•</div>
+              <div class="alert-body">
+                <div class="alert-desc" style="color:var(--text)">${escapeHtml(l.msg)}</div>
+                <div class="alert-meta">${formatShortTime(l.ts)}</div>
+              </div>
+            </div>`).join("")}</div>`;
+        }
+      }
+
+      // Navigation
+      const VIEW_META = {
+        dashboard: ["Resumen General", "Estado consolidado de instancias y bases de datos SQL Server"],
+        inventory: ["Registro de Instancias y Bases", "Administra múltiples servidores SQL Server y sus bases de datos"],
+        health: ["Diagnóstico de Salud", "Matriz de cumplimiento DBA y scripts T-SQL de remediación"],
+        storage: ["Espacio y Backups", "Capacidad Data vs Log, autogrowth y cumplimiento de SLA de respaldos"],
+        alerts: ["Alertas y Eventos", "Hallazgos automáticos priorizados e historial de operaciones"],
+        scripts: ["Consultas T-SQL e Importación JSON", "Extrae datos reales de tus servidores y actualiza el panel"]
+      };
+
+      function switchView(view, invTab = null) {
+        currentView = view;
+        document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${view}`));
+        document.querySelectorAll(".nav-item").forEach((btn) => {
+          const match = btn.dataset.view === view && (!btn.dataset.tab || btn.dataset.tab === (invTab || currentInvTab));
+          btn.classList.toggle("active", match);
+        });
+        const meta = VIEW_META[view] || VIEW_META.dashboard;
+        document.getElementById("pageTitle").textContent = meta[0];
+        document.getElementById("pageSubtitle").textContent = meta[1];
+        if (view === "inventory") {
+          setInventoryTab(invTab || currentInvTab);
+        }
+        closeSidebar();
+      }
+
+      function setInventoryTab(tab) {
+        currentInvTab = tab;
+        document.querySelectorAll("[data-inv-tab]").forEach((b) => b.classList.toggle("active", b.dataset.invTab === tab));
+        document.getElementById("invInstancesPane").style.display = tab === "instances" ? "block" : "none";
+        document.getElementById("invDatabasesPane").style.display = tab === "databases" ? "block" : "none";
+        document.querySelectorAll(".nav-item[data-view='inventory']").forEach((btn) => {
+          btn.classList.toggle("active", currentView === "inventory" && btn.dataset.tab === tab);
+        });
+      }
+
+      function closeSidebar() {
+        document.getElementById("sidebar").classList.remove("open");
+        document.getElementById("sidebarOverlay").classList.remove("open");
+      }
+
+      // Modals
+      function openModal(id) { document.getElementById(id).classList.add("open"); }
+      function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+      function askConfirm(title, message, onOk) {
+        document.getElementById("confirmTitle").textContent = title;
+        document.getElementById("confirmMessage").textContent = message;
+        confirmHandler = onOk;
+        openModal("confirmModal");
+      }
+
+      function openInstanceModal(instId = null) {
+        const form = document.getElementById("instForm");
+        form.reset();
+        const inst = instId ? state.instances.find((i) => i.id === instId) : null;
+        document.getElementById("instModalTitle").textContent = inst ? `Editar Instancia: ${inst.name}` : "Registrar Instancia SQL Server";
+        document.getElementById("instId").value = inst ? inst.id : "";
+        document.getElementById("instName").value = inst ? inst.name : "";
+        document.getElementById("instEnv").value = inst ? inst.env : "PROD";
+        document.getElementById("instHost").value = inst ? inst.host : "";
+        document.getElementById("instPort").value = inst ? inst.port : 1433;
+        document.getElementById("instInstanceName").value = inst ? inst.instanceName || "" : "MSSQLSERVER";
+        document.getElementById("instStatus").value = inst ? inst.status : "ONLINE";
+        document.getElementById("instVersion").value = inst ? inst.version : "SQL Server 2022 (16.x)";
+        document.getElementById("instEdition").value = inst ? inst.edition : "Standard";
+        document.getElementById("instCpu").value = inst ? inst.cpu : 25;
+        document.getElementById("instMem").value = inst ? inst.mem : 60;
+        document.getElementById("instPle").value = inst ? inst.ple : 1500;
+        document.getElementById("instUptime").value = inst ? inst.uptime : 15;
+        document.getElementById("instAuth").value = inst ? inst.auth || "" : "";
+        document.getElementById("instRole").value = inst ? inst.role || "" : "";
+        document.getElementById("instNotes").value = inst ? inst.notes || "" : "";
+        openModal("instModal");
+      }
+
+      function openDatabaseModal(dbId = null, presetInstanceId = null) {
+        if (!state.instances.length) {
+          toast("Primero debes registrar al menos una instancia SQL Server.", "warn");
+          openInstanceModal();
+          return;
+        }
+        const form = document.getElementById("dbForm");
+        form.reset();
+        const sel = document.getElementById("dbInstanceId");
+        sel.innerHTML = state.instances.map((i) => `<option value="${escapeHtml(i.id)}">${escapeHtml(i.name)} (${escapeHtml(i.env)})</option>`).join("");
+
+        const db = dbId ? state.databases.find((d) => d.id === dbId) : null;
+        document.getElementById("dbModalTitle").textContent = db ? `Editar Base: ${db.name}` : "Registrar Base de Datos";
+        document.getElementById("dbId").value = db ? db.id : "";
+        sel.value = db ? db.instanceId : (presetInstanceId || state.instances[0].id);
+        document.getElementById("dbName").value = db ? db.name : "";
+        document.getElementById("dbState").value = db ? db.state : "ONLINE";
+        document.getElementById("dbRecovery").value = db ? db.recovery : "FULL";
+        document.getElementById("dbCompat").value = db ? String(db.compat) : "160";
+        document.getElementById("dbPageVerify").value = db ? db.pageVerify : "CHECKSUM";
+        document.getElementById("dbAutoShrink").checked = db ? Boolean(db.autoShrink) : false;
+        document.getElementById("dbAutoClose").checked = db ? Boolean(db.autoClose) : false;
+        document.getElementById("dbPercentGrowth").checked = db ? Boolean(db.percentGrowth) : false;
+        document.getElementById("dbGrowthDesc").value = db ? db.growthDesc || "256 MB" : "256 MB";
+        document.getElementById("dbDataSize").value = db ? db.dataSize : 10240;
+        document.getElementById("dbDataUsed").value = db ? db.dataUsed : 5200;
+        document.getElementById("dbLogSize").value = db ? db.logSize : 2048;
+        document.getElementById("dbLogUsed").value = db ? db.logUsed : 320;
+        document.getElementById("dbConnections").value = db ? db.connections : 12;
+        document.getElementById("dbLastFull").value = db ? (db.lastFull || "") : hoursAgoIso(6);
+        document.getElementById("dbLastLog").value = db ? (db.lastLog || "") : hoursAgoIso(0.5);
+        document.getElementById("dbLastCheckdb").value = db ? (db.lastCheckdb || "") : daysAgoDate(2);
+        document.getElementById("dbMaxFrag").value = db ? db.maxFrag : 8;
+        document.getElementById("dbFragCount").value = db ? db.fragCount : 0;
+        document.getElementById("dbStaleStats").value = db ? db.staleStats : 1;
+        document.getElementById("dbMissingIdx").value = db ? db.missingIdx : 0;
+        document.getElementById("dbCpuPct").value = db ? db.cpuPct : 10;
+        document.getElementById("dbNotes").value = db ? db.notes || "" : "";
+        openModal("dbModal");
+      }
+
+      function openDatabaseDetail(dbId) {
+        const db = state.databases.find((d) => d.id === dbId);
+        if (!db) return;
+        detailDbId = dbId;
+        const inst = state.instances.find((i) => i.id === db.instanceId);
+        const ev = evaluateDatabase(db, inst);
+        document.getElementById("detailModalTitle").textContent = db.name;
+        document.getElementById("detailModalSub").textContent = `${inst ? `${inst.name} (${inst.host}:${inst.port}) · ${inst.env}` : "Instancia desconocida"} · ${db.recovery} · Compat ${db.compat}`;
+
+        const fixScript = ev.fixes.length ? ev.fixes.join("\n\n") : "-- ✓ No hay correcciones T-SQL pendientes para esta base de datos.";
+        document.getElementById("detailModalBody").innerHTML = `
+          <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap">
+            ${renderDonutSvg([{ value: ev.score, color: colorForLevel(ev.level) }, { value: 100 - ev.score, color: "var(--surface-2)" }], `${ev.score}`, labelForLevel(ev.level))}
+            <div style="flex:1;min-width:220px;display:grid;grid-template-columns:repeat(2,1fr);gap:10px">
+              <div class="kpi-card" style="padding:10px 12px;--kpi-accent:var(--primary)">
+                <div class="kpi-label">Data usado</div>
+                <div style="font-size:17px;font-weight:800">${formatSizeMB(db.dataUsed)}</div>
+                <div class="kpi-foot">${ev.dataPct.toFixed(1)}% de ${formatSizeMB(db.dataSize)}</div>
+              </div>
+              <div class="kpi-card" style="padding:10px 12px;--kpi-accent:var(--warn)">
+                <div class="kpi-label">Log usado</div>
+                <div style="font-size:17px;font-weight:800">${formatSizeMB(db.logUsed)}</div>
+                <div class="kpi-foot">${ev.logPct.toFixed(1)}% de ${formatSizeMB(db.logSize)}</div>
+              </div>
+              <div class="kpi-card" style="padding:10px 12px;--kpi-accent:var(--info)">
+                <div class="kpi-label">Backup Full / Log</div>
+                <div style="font-size:13px;font-weight:700">${formatRelativeHours(ev.fullH)}</div>
+                <div class="kpi-foot">Log: ${db.recovery === "FULL" ? formatRelativeHours(ev.logH) : "N/A (Simple)"}</div>
+              </div>
+              <div class="kpi-card" style="padding:10px 12px;--kpi-accent:${dColor(db.maxFrag)}">
+                <div class="kpi-label">Rendimiento</div>
+                <div style="font-size:13px;font-weight:700">Frag ${db.maxFrag}% · CPU ${db.cpuPct}%</div>
+                <div class="kpi-foot">${db.connections} conex. · ${db.staleStats} stats venc.</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <span class="chk ${db.state === "ONLINE" ? "pass" : "fail"}">Estado: ${escapeHtml(db.state)}</span>
+            <span class="chk ${db.autoShrink ? "fail" : "pass"}">AUTO_SHRINK: ${db.autoShrink ? "ON" : "OFF"}</span>
+            <span class="chk ${db.autoClose ? "fail" : "pass"}">AUTO_CLOSE: ${db.autoClose ? "ON" : "OFF"}</span>
+            <span class="chk ${db.pageVerify === "CHECKSUM" ? "pass" : "warn"}">PAGE_VERIFY: ${escapeHtml(db.pageVerify)}</span>
+            <span class="chk ${db.percentGrowth ? "warn" : "pass"}">Autogrowth: ${escapeHtml(db.growthDesc || (db.percentGrowth ? "%" : "MB"))}</span>
+            <span class="chk ${ev.checkDays === null || ev.checkDays > 14 ? "warn" : "pass"}">CHECKDB: ${db.lastCheckdb || "Sin dato"}</span>
+          </div>
+
+          ${ev.issues.length ? `
+            <div>
+              <div style="font-weight:700;font-size:13px;margin-bottom:8px">Hallazgos detectados (${ev.issues.length})</div>
+              <div class="card"><div class="alert-list">${ev.issues.map((i) => `
+                <div class="alert-item">
+                  <div class="alert-icon ${i.sev}">${i.sev === "crit" ? "!" : i.sev === "warn" ? "▲" : "i"}</div>
+                  <div class="alert-body"><div class="alert-title">${escapeHtml(i.title)}</div><div class="alert-desc">${escapeHtml(i.desc)}</div></div>
+                </div>`).join("")}</div></div>
+            </div>` : ""}
+
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <strong style="font-size:13px">Script T-SQL de Remediación</strong>
+              <button type="button" class="btn btn-sm" id="copyDetailFixBtn">Copiar T-SQL</button>
+            </div>
+            <pre class="code-box" style="max-height:200px">${escapeHtml(fixScript)}</pre>
+          </div>
+          ${db.notes ? `<div class="text-muted" style="font-size:12.5px"><strong>Notas:</strong> ${escapeHtml(db.notes)}</div>` : ""}
+        `;
+        document.getElementById("copyDetailFixBtn").onclick = () => copyText(fixScript, "Script T-SQL copiado");
+        openModal("detailModal");
+      }
+
+      function dColor(frag) {
+        return frag >= 30 ? "var(--crit)" : frag >= 15 ? "var(--warn)" : "var(--ok)";
+      }
+
+      // Import / Export
+      function exportJson() {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `sqlpulse_backup_${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        toast("Respaldo JSON exportado", "ok");
+      }
+
+      function exportCsv() {
+        const { databases, instMap } = getScopedData();
+        const header = ["Instancia", "Entorno", "BaseDatos", "Estado", "Score", "Recuperacion", "DataSizeMB", "DataUsedMB", "LogSizeMB", "LogUsedMB", "AutoShrink", "AutoClose", "PageVerify", "Autogrowth", "UltimoFull", "UltimoLog", "FragMaxPct", "StatsDesactualizadas"];
+        const lines = [header.join(",")];
+        for (const d of databases) {
+          const inst = instMap.get(d.instanceId);
+          const ev = evaluateDatabase(d, inst);
+          const row = [
+            inst ? inst.name : "",
+            inst ? inst.env : "",
+            d.name,
+            d.state,
+            ev.score,
+            d.recovery,
+            d.dataSize,
+            d.dataUsed,
+            d.logSize,
+            d.logUsed,
+            d.autoShrink,
+            d.autoClose,
+            d.pageVerify,
+            d.growthDesc || "",
+            d.lastFull || "",
+            d.lastLog || "",
+            d.maxFrag,
+            d.staleStats
+          ].map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`);
+          lines.push(row.join(","));
+        }
+        const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `sqlpulse_salud_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        toast("Reporte CSV exportado", "ok");
+      }
+
+      function importFromJsonText(rawText, mode) {
+        let parsed;
+        try {
+          parsed = JSON.parse(rawText);
+        } catch (err) {
+          toast("JSON inválido: " + err.message, "crit");
+          return;
+        }
+
+        // Case 1: Full SQLPulse backup
+        if (parsed && Array.isArray(parsed.instances) && Array.isArray(parsed.databases)) {
+          if (mode === "replace") {
+            state.instances = parsed.instances;
+            state.databases = parsed.databases;
+            saveState(`Inventario reemplazado desde JSON (${parsed.instances.length} instancias, ${parsed.databases.length} bases).`, "ok");
+          } else {
+            let addedI = 0, addedD = 0;
+            for (const inst of parsed.instances) {
+              const idx = state.instances.findIndex((x) => x.id === inst.id || x.name.toLowerCase() === String(inst.name).toLowerCase());
+              if (idx >= 0) state.instances[idx] = { ...state.instances[idx], ...inst, id: state.instances[idx].id };
+              else { state.instances.push({ ...inst, id: inst.id || uid("inst") }); addedI++; }
+            }
+            for (const db of parsed.databases) {
+              const idx = state.databases.findIndex((x) => x.id === db.id || (x.instanceId === db.instanceId && x.name.toLowerCase() === String(db.name).toLowerCase()));
+              if (idx >= 0) state.databases[idx] = { ...state.databases[idx], ...db, id: state.databases[idx].id };
+              else { state.databases.push({ ...db, id: db.id || uid("db") }); addedD++; }
+            }
+            saveState(`Importación combinada: +${addedI} instancias nuevas, +${addedD} bases nuevas.`, "ok");
+          }
+          renderAll();
+          toast("Datos importados correctamente", "ok");
+          return;
+        }
+
+        // Case 2: Single collector snapshot from T-SQL (or array of snapshots)
+        const snapshots = Array.isArray(parsed) ? parsed : [parsed];
+        const valid = snapshots.filter((s) => s && s.name && Array.isArray(s.databases));
+        if (!valid.length) {
+          toast("Formato JSON no reconocido. Usa el script T-SQL o un respaldo de SQLPulse.", "warn");
+          return;
+        }
+
+        if (mode === "replace") {
+          state.instances = [];
+          state.databases = [];
+        }
+
+        let dbTotal = 0;
+        for (const snap of valid) {
+          let existing = state.instances.find((i) => i.name.toLowerCase() === String(snap.name).toLowerCase());
+          const instData = {
+            name: String(snap.name),
+            env: snap.env || "PROD",
+            host: snap.host || "localhost",
+            port: Number(snap.port) || 1433,
+            instanceName: snap.instanceName || "MSSQLSERVER",
+            status: snap.status || "ONLINE",
+            version: snap.version || "SQL Server",
+            edition: snap.edition || "Standard",
+            cpu: Number(snap.cpu) || 0,
+            mem: Number(snap.mem) || 0,
+            ple: Number(snap.ple) || 0,
+            uptime: Number(snap.uptime) || 0,
+            auth: existing ? existing.auth : "",
+            role: existing ? existing.role : "",
+            notes: existing ? existing.notes : "Importado vía JSON T-SQL"
+          };
+          if (existing) {
+            Object.assign(existing, instData);
+          } else {
+            existing = { id: uid("inst"), ...instData };
+            state.instances.push(existing);
+          }
+
+          for (const d of snap.databases) {
+            dbTotal++;
+            const norm = {
+              instanceId: existing.id,
+              name: String(d.name),
+              state: d.state || "ONLINE",
+              recovery: d.recovery || "FULL",
+              compat: Number(d.compat) || 150,
+              pageVerify: d.pageVerify || "CHECKSUM",
+              autoShrink: Boolean(d.autoShrink),
+              autoClose: Boolean(d.autoClose),
+              percentGrowth: Boolean(d.percentGrowth),
+              growthDesc: d.growthDesc || (d.percentGrowth ? "10%" : "256 MB"),
+              dataSize: Number(d.dataSize) || 100,
+              dataUsed: Number(d.dataUsed) || 0,
+              logSize: Number(d.logSize) || 10,
+              logUsed: Number(d.logUsed) || 0,
+              connections: Number(d.connections) || 0,
+              lastFull: d.lastFull ? String(d.lastFull).slice(0, 16) : "",
+              lastLog: d.lastLog ? String(d.lastLog).slice(0, 16) : "",
+              lastCheckdb: d.lastCheckdb ? String(d.lastCheckdb).slice(0, 10) : "",
+              maxFrag: Number(d.maxFrag) || 0,
+              fragCount: Number(d.fragCount) || 0,
+              staleStats: Number(d.staleStats) || 0,
+              missingIdx: Number(d.missingIdx) || 0,
+              cpuPct: Number(d.cpuPct) || 0,
+              notes: d.notes || ""
+            };
+            const exDb = state.databases.find((x) => x.instanceId === existing.id && x.name.toLowerCase() === norm.name.toLowerCase());
+            if (exDb) Object.assign(exDb, { ...norm, notes: exDb.notes || norm.notes });
+            else state.databases.push({ id: uid("db"), ...norm });
+          }
+        }
+        saveState(`Snapshot T-SQL importado (${valid.length} instancia(s), ${dbTotal} base(s)).`, "ok");
+        renderAll();
+        toast(`Snapshot importado: ${valid.length} instancia(s), ${dbTotal} base(s)`, "ok");
+      }
+
+      // Theme
+      function applyTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+        localStorage.setItem(THEME_KEY, theme);
+      }
+
+      // Event wiring
+      function bindEvents() {
+        document.getElementById("collectorSqlBox").textContent = COLLECTOR_TSQL;
+        document.getElementById("cpuSqlBox").textContent = CPU_TSQL;
+
+        const savedTheme = localStorage.getItem(THEME_KEY) || "dark";
+        applyTheme(savedTheme);
+        document.getElementById("themeToggle").onclick = () => {
+          const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+          applyTheme(next);
+        };
+
+        // Sidebar nav
+        document.querySelectorAll(".nav-item").forEach((btn) => {
+          btn.onclick = () => switchView(btn.dataset.view, btn.dataset.tab || null);
+        });
+        document.querySelectorAll("[data-goto]").forEach((btn) => {
+          btn.onclick = () => switchView(btn.dataset.goto);
+        });
+        document.querySelectorAll("[data-inv-tab]").forEach((btn) => {
+          btn.onclick = () => setInventoryTab(btn.dataset.invTab);
+        });
+
+        // Mobile sidebar
+        document.getElementById("mobileMenuBtn").onclick = () => {
+          document.getElementById("sidebar").classList.add("open");
+          document.getElementById("sidebarOverlay").classList.add("open");
+        };
+        document.getElementById("sidebarOverlay").onclick = closeSidebar;
+
+        // Dropdown + Registrar
+        const dd = document.getElementById("registerDropdown");
+        document.getElementById("registerDropdownBtn").onclick = (e) => {
+          e.stopPropagation();
+          dd.classList.toggle("open");
+        };
+        document.addEventListener("click", () => dd.classList.remove("open"));
+        document.getElementById("ddAddInst").onclick = () => { dd.classList.remove("open"); openInstanceModal(); };
+        document.getElementById("ddAddDb").onclick = () => { dd.classList.remove("open"); openDatabaseModal(); };
+        document.getElementById("ddImportJson").onclick = () => { dd.classList.remove("open"); switchView("scripts"); };
+
+        // Quick register buttons
+        document.getElementById("sideAddInstBtn").onclick = () => { closeSidebar(); openInstanceModal(); };
+        document.getElementById("sideAddDbBtn").onclick = () => { closeSidebar(); openDatabaseModal(); };
+        document.getElementById("invAddInstBtn").onclick = () => openInstanceModal();
+        document.getElementById("invAddDbBtn").onclick = () => openDatabaseModal();
+        document.getElementById("dashAddDbBtn").onclick = () => openDatabaseModal();
+
+        // Filters
+        document.getElementById("globalEnvFilter").onchange = renderAll;
+        document.getElementById("globalInstFilter").onchange = renderAll;
+        document.getElementById("invSearch").oninput = () => {
+          const { instances, databases, instMap } = getScopedData();
+          renderInventory(instances, databases, instMap);
+        };
+        document.getElementById("invHealthFilter").onchange = () => {
+          const { instances, databases, instMap } = getScopedData();
+          renderInventory(instances, databases, instMap);
+        };
+        document.getElementById("alertSeverityFilter").onchange = () => {
+          const { instances, databases, instMap } = getScopedData();
+          renderAlertsView(instances, databases, instMap);
+        };
+
+        // Exports & Copies
+        document.getElementById("exportBtn").onclick = exportJson;
+        document.getElementById("exportCsvBtn").onclick = exportCsv;
+        document.getElementById("copyCollectorSqlBtn").onclick = () => copyText(COLLECTOR_TSQL, "Script T-SQL Collector copiado");
+        document.getElementById("copyCpuSqlBtn").onclick = () => copyText(CPU_TSQL, "Script CPU T-SQL copiado");
+        document.getElementById("copyAllFixesBtn").onclick = () => copyText(document.getElementById("allFixesCode").textContent, "Plan de remediación copiado");
+
+        // Import
+        document.getElementById("importFileInput").onchange = (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            document.getElementById("importJsonText").value = String(reader.result || "");
+            toast(`Archivo "${file.name}" cargado. Haz clic en Importar datos.`, "info");
+          };
+          reader.readAsText(file);
+          e.target.value = "";
+        };
+        document.getElementById("applyImportBtn").onclick = () => {
+          const txt = document.getElementById("importJsonText").value.trim();
+          if (!txt) { toast("Pega un JSON o carga un archivo primero.", "warn"); return; }
+          importFromJsonText(txt, document.getElementById("importModeSelect").value);
+        };
+
+        // Demo / Clear
+        document.getElementById("invResetDemoBtn").onclick = () => {
+          askConfirm("Cargar datos de demostración", "Esto reemplazará tus registros actuales por 3 instancias y 7 bases de ejemplo.", () => {
+            state = buildDemoState();
+            saveState();
+            renderAll();
+            toast("Datos demo restaurados", "ok");
+          });
+        };
+        document.getElementById("invClearAllBtn").onclick = () => {
+          askConfirm("Vaciar inventario", "Se eliminarán todas las instancias y bases de datos registradas en este navegador.", () => {
+            state.instances = [];
+            state.databases = [];
+            saveState("Inventario vaciado por el usuario.", "warn");
+            renderAll();
+            toast("Inventario limpiado", "warn");
+          });
+        };
+        document.getElementById("clearLogsBtn").onclick = () => {
+          state.logs = [];
+          saveState();
+          renderAll();
+        };
+
+        // Modal close buttons & backdrop click
+        document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+          btn.onclick = () => closeModal(btn.dataset.closeModal);
+        });
+        document.querySelectorAll(".backdrop").forEach((bg) => {
+          bg.onclick = (e) => { if (e.target === bg) closeModal(bg.id); };
+        });
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") {
+            document.querySelectorAll(".backdrop.open").forEach((m) => m.classList.remove("open"));
+          }
+        });
+
+        document.getElementById("confirmOkBtn").onclick = () => {
+          closeModal("confirmModal");
+          if (confirmHandler) { const fn = confirmHandler; confirmHandler = null; fn(); }
+        };
+
+        document.getElementById("detailEditBtn").onclick = () => {
+          closeModal("detailModal");
+          if (detailDbId) openDatabaseModal(detailDbId);
+        };
+
+        // Save Instance
+        document.getElementById("instForm").onsubmit = (e) => {
+          e.preventDefault();
+          const id = document.getElementById("instId").value;
+          const payload = {
+            name: document.getElementById("instName").value.trim(),
+            env: document.getElementById("instEnv").value,
+            host: document.getElementById("instHost").value.trim(),
+            port: Number(document.getElementById("instPort").value) || 1433,
+            instanceName: document.getElementById("instInstanceName").value.trim(),
+            status: document.getElementById("instStatus").value,
+            version: document.getElementById("instVersion").value,
+            edition: document.getElementById("instEdition").value,
+            cpu: Math.max(0, Math.min(100, Number(document.getElementById("instCpu").value) || 0)),
+            mem: Math.max(0, Math.min(100, Number(document.getElementById("instMem").value) || 0)),
+            ple: Math.max(0, Number(document.getElementById("instPle").value) || 0),
+            uptime: Math.max(0, Number(document.getElementById("instUptime").value) || 0),
+            auth: document.getElementById("instAuth").value.trim(),
+            role: document.getElementById("instRole").value.trim(),
+            notes: document.getElementById("instNotes").value.trim()
+          };
+          if (!payload.name || !payload.host) {
+            toast("Nombre y Servidor/IP son obligatorios.", "warn");
+            return;
+          }
+          if (id) {
+            const idx = state.instances.findIndex((i) => i.id === id);
+            if (idx >= 0) state.instances[idx] = { ...state.instances[idx], ...payload };
+            saveState(`Instancia "${payload.name}" actualizada.`, "info");
+            toast(`Instancia "${payload.name}" actualizada`, "ok");
+          } else {
+            state.instances.push({ id: uid("inst"), ...payload });
+            saveState(`Instancia "${payload.name}" (${payload.env}) registrada.`, "ok");
+            toast(`Instancia "${payload.name}" registrada`, "ok");
+          }
+          closeModal("instModal");
+          renderAll();
+        };
+
+        // Save Database
+        document.getElementById("dbForm").onsubmit = (e) => {
+          e.preventDefault();
+          const id = document.getElementById("dbId").value;
+          const dataSize = Math.max(1, Number(document.getElementById("dbDataSize").value) || 1);
+          const logSize = Math.max(1, Number(document.getElementById("dbLogSize").value) || 1);
+          const payload = {
+            instanceId: document.getElementById("dbInstanceId").value,
+            name: document.getElementById("dbName").value.trim(),
+            state: document.getElementById("dbState").value,
+            recovery: document.getElementById("dbRecovery").value,
+            compat: Number(document.getElementById("dbCompat").value) || 160,
+            pageVerify: document.getElementById("dbPageVerify").value,
+            autoShrink: document.getElementById("dbAutoShrink").checked,
+            autoClose: document.getElementById("dbAutoClose").checked,
+            percentGrowth: document.getElementById("dbPercentGrowth").checked,
+            growthDesc: document.getElementById("dbGrowthDesc").value.trim(),
+            dataSize,
+            dataUsed: Math.max(0, Math.min(dataSize, Number(document.getElementById("dbDataUsed").value) || 0)),
+            logSize,
+            logUsed: Math.max(0, Math.min(logSize, Number(document.getElementById("dbLogUsed").value) || 0)),
+            connections: Math.max(0, Number(document.getElementById("dbConnections").value) || 0),
+            lastFull: document.getElementById("dbLastFull").value,
+            lastLog: document.getElementById("dbLastLog").value,
+            lastCheckdb: document.getElementById("dbLastCheckdb").value,
+            maxFrag: Math.max(0, Math.min(100, Number(document.getElementById("dbMaxFrag").value) || 0)),
+            fragCount: Math.max(0, Number(document.getElementById("dbFragCount").value) || 0),
+            staleStats: Math.max(0, Number(document.getElementById("dbStaleStats").value) || 0),
+            missingIdx: Math.max(0, Number(document.getElementById("dbMissingIdx").value) || 0),
+            cpuPct: Math.max(0, Math.min(100, Number(document.getElementById("dbCpuPct").value) || 0)),
+            notes: document.getElementById("dbNotes").value.trim()
+          };
+          if (!payload.name || !payload.instanceId) {
+            toast("Instancia y Nombre de base son obligatorios.", "warn");
+            return;
+          }
+          if (id) {
+            const idx = state.databases.findIndex((d) => d.id === id);
+            if (idx >= 0) state.databases[idx] = { ...state.databases[idx], ...payload };
+            saveState(`Base de datos "${payload.name}" actualizada.`, "info");
+            toast(`Base "${payload.name}" actualizada`, "ok");
+          } else {
+            state.databases.push({ id: uid("db"), ...payload });
+            saveState(`Base de datos "${payload.name}" registrada.`, "ok");
+            toast(`Base "${payload.name}" registrada`, "ok");
+          }
+          closeModal("dbModal");
+          renderAll();
+        };
+
+        // Delegated row & card actions
+        document.body.addEventListener("click", (e) => {
+          const openDb = e.target.closest("[data-open-db]");
+          if (openDb && !e.target.closest("button[data-edit-db], button[data-del-db]")) {
+            openDatabaseDetail(openDb.dataset.openDb);
+            return;
+          }
+          const editInst = e.target.closest("[data-edit-inst]");
+          if (editInst) { openInstanceModal(editInst.dataset.editInst); return; }
+
+          const addDbFor = e.target.closest("[data-add-db-for]");
+          if (addDbFor) { openDatabaseModal(null, addDbFor.dataset.addDbFor); return; }
+
+          const filterInst = e.target.closest("[data-filter-inst]");
+          if (filterInst) {
+            document.getElementById("globalInstFilter").value = filterInst.dataset.filterInst;
+            setInventoryTab("databases");
+            renderAll();
+            return;
+          }
+
+          const delInst = e.target.closest("[data-del-inst]");
+          if (delInst) {
+            const inst = state.instances.find((i) => i.id === delInst.dataset.delInst);
+            if (!inst) return;
+            const n = state.databases.filter((d) => d.instanceId === inst.id).length;
+            askConfirm("Eliminar instancia", `¿Eliminar "${inst.name}"${n ? ` y sus ${n} base(s) de datos asociadas` : ""}?`, () => {
+              state.instances = state.instances.filter((i) => i.id !== inst.id);
+              state.databases = state.databases.filter((d) => d.instanceId !== inst.id);
+              saveState(`Instancia "${inst.name}" eliminada.`, "warn");
+              renderAll();
+              toast(`Instancia "${inst.name}" eliminada`, "warn");
+            });
+            return;
+          }
+
+          const editDb = e.target.closest("[data-edit-db]");
+          if (editDb) { openDatabaseModal(editDb.dataset.editDb); return; }
+
+          const delDb = e.target.closest("[data-del-db]");
+          if (delDb) {
+            const db = state.databases.find((d) => d.id === delDb.dataset.delDb);
+            if (!db) return;
+            askConfirm("Eliminar base de datos", `¿Eliminar "${db.name}" del monitoreo?`, () => {
+              state.databases = state.databases.filter((d) => d.id !== db.id);
+              saveState(`Base "${db.name}" eliminada.`, "warn");
+              renderAll();
+              toast(`Base "${db.name}" eliminada`, "warn");
+            });
+          }
+        });
+      }
+
+      bindEvents();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
